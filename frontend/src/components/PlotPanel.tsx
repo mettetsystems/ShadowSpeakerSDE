@@ -1,7 +1,9 @@
 import { useRef } from 'react';
+import { Button, Form } from '@patternfly/react-core';
 import type { Plot } from '../types';
 import { usePanelAutosave } from '../hooks/usePanelAutosave';
-import { CollapsiblePanelHeader, useCollapsiblePanel } from './CollapsiblePanel';
+import { useCollapsiblePanel, WorkspaceCard } from './CollapsiblePanel';
+import { AreaField, TextField } from './pfFields';
 
 export type PlotPatch = {
   name?: string;
@@ -30,18 +32,16 @@ function CraftField({
   onBlur: (next: string) => void;
 }) {
   return (
-    <label>
-      {label}
-      <textarea
-        name={name}
-        aria-label={label}
-        defaultValue={value}
-        rows={2}
-        onBlur={(event) => {
-          if (event.target.value !== value) onBlur(event.target.value);
-        }}
-      />
-    </label>
+    <AreaField
+      label={label}
+      name={name}
+      aria-label={label}
+      defaultValue={value}
+      rows={2}
+      onBlur={(event) => {
+        if (event.target.value !== value) onBlur(event.target.value);
+      }}
+    />
   );
 }
 
@@ -92,54 +92,52 @@ export function PlotPanel({ plot, onClose, onSave }: PlotPanelProps) {
   }
 
   return (
-    <aside className={`plot-panel${open ? '' : ' panel-collapsed'}`} aria-label="Plot editor">
-      <CollapsiblePanelHeader
-        title="Plot"
-        open={open}
-        onToggle={toggle}
-        showActionsWhenCollapsed
-        actions={
-          <button type="button" className="ghost" onClick={handleClose}>
-            Close
-          </button>
-        }
-      />
-      <form
+    <WorkspaceCard
+      title="Plot"
+      ariaLabel="Plot editor"
+      open={open}
+      onToggle={toggle}
+      className="plot-panel"
+      component="aside"
+      mountBody
+      showActionsWhenCollapsed
+      actions={
+        <Button type="button" variant="link" isInline onClick={handleClose}>
+          Close
+        </Button>
+      }
+    >
+      <Form
         ref={formRef}
         className="stack"
-        hidden={!open}
         onInput={markDirty}
         onChange={markDirty}
         onSubmit={(event) => event.preventDefault()}
       >
-        <label>
-          Name
-          <input
-            name="name"
-            aria-label="Plot name"
-            key={`name-${plot.id}`}
-            defaultValue={plot.name}
-            onBlur={(event) => {
-              const value = event.target.value.trim();
-              if (value && value !== plot.name) onSave({ name: value });
-            }}
-          />
-        </label>
-        <label>
-          Description
-          <textarea
-            name="description"
-            aria-label="Plot description"
-            key={`desc-${plot.id}`}
-            defaultValue={plot.description}
-            rows={3}
-            onBlur={(event) => {
-              if (event.target.value !== plot.description) {
-                onSave({ description: event.target.value });
-              }
-            }}
-          />
-        </label>
+        <TextField
+          label="Name"
+          name="name"
+          aria-label="Plot name"
+          key={`name-${plot.id}`}
+          defaultValue={plot.name}
+          onBlur={(event) => {
+            const value = event.target.value.trim();
+            if (value && value !== plot.name) onSave({ name: value });
+          }}
+        />
+        <AreaField
+          label="Description"
+          name="description"
+          aria-label="Plot description"
+          key={`desc-${plot.id}`}
+          defaultValue={plot.description}
+          rows={3}
+          onBlur={(event) => {
+            if (event.target.value !== plot.description) {
+              onSave({ description: event.target.value });
+            }
+          }}
+        />
         <CraftField
           name="inciting_incident"
           label="Inciting Incident"
@@ -164,7 +162,7 @@ export function PlotPanel({ plot, onClose, onSave }: PlotPanelProps) {
           value={plot.deus_ex_machina ?? ''}
           onBlur={(deus_ex_machina) => onSave({ deus_ex_machina })}
         />
-      </form>
-    </aside>
+      </Form>
+    </WorkspaceCard>
   );
 }

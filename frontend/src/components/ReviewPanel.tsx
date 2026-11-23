@@ -1,5 +1,6 @@
+import { Button, Content, Flex } from '@patternfly/react-core';
 import type { ReviewWarning } from '../types';
-import { CollapsiblePanelHeader, useCollapsiblePanel } from './CollapsiblePanel';
+import { useCollapsiblePanel, WorkspaceCard } from './CollapsiblePanel';
 
 interface ReviewPanelProps {
   warnings: ReviewWarning[];
@@ -17,55 +18,54 @@ export function ReviewPanel({
   const { open, toggle } = useCollapsiblePanel(true);
 
   return (
-    <aside
-      className={`review-panel${open ? '' : ' panel-collapsed'}`}
-      aria-label="Review warnings"
+    <WorkspaceCard
+      title="Review"
+      ariaLabel="Review warnings"
+      open={open}
+      onToggle={toggle}
+      className="review-panel"
+      component="aside"
+      showActionsWhenCollapsed
+      actions={
+        <Button type="button" variant="link" isInline onClick={onClose}>
+          Close
+        </Button>
+      }
     >
-      <CollapsiblePanelHeader
-        title="Review"
-        open={open}
-        onToggle={toggle}
-        showActionsWhenCollapsed
-        actions={
-          <button type="button" className="ghost" onClick={onClose}>
-            Close
-          </button>
-        }
-      />
-      {open ? (
-        warnings.length === 0 ? (
-          <p className="empty">No soft-lock warnings. Craft selections look clean.</p>
-        ) : (
-          <ul className="review-list">
-            {warnings.map((warning, index) => (
-              <li key={`${warning.code}-${index}`}>
-                <p>{warning.message}</p>
-                <div className="button-row">
-                  {warning.chapter_id ? (
-                    <button
-                      type="button"
-                      className="secondary"
-                      onClick={() => onSelectChapter(warning.chapter_id!)}
-                    >
-                      Open chapter
-                    </button>
-                  ) : null}
-                  {warning.block_id ? (
-                    <button
-                      type="button"
-                      className="secondary"
-                      onClick={() => onSelectBlock(warning.block_id!)}
-                    >
-                      Open block
-                    </button>
-                  ) : null}
-                </div>
-                <span className="muted">{warning.code}</span>
-              </li>
-            ))}
-          </ul>
-        )
-      ) : null}
-    </aside>
+      {warnings.length === 0 ? (
+        <Content component="p" className="muted">
+          No soft-lock warnings. Craft selections look clean.
+        </Content>
+      ) : (
+        <ul className="review-list">
+          {warnings.map((warning, index) => (
+            <li key={`${warning.code}-${index}`}>
+              <Content component="p">{warning.message}</Content>
+              <Flex spaceItems={{ default: 'spaceItemsSm' }}>
+                {warning.chapter_id ? (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => onSelectChapter(warning.chapter_id!)}
+                  >
+                    Open chapter
+                  </Button>
+                ) : null}
+                {warning.block_id ? (
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => onSelectBlock(warning.block_id!)}
+                  >
+                    Open block
+                  </Button>
+                ) : null}
+              </Flex>
+              <span className="muted">{warning.code}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </WorkspaceCard>
   );
 }

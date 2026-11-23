@@ -1,6 +1,7 @@
 import { useDraggable } from '@dnd-kit/core';
+import { Button, Card, CardBody, Content, Flex, FlexItem } from '@patternfly/react-core';
 import { BLOCK_TYPE_LABELS, type BlockTemplate, type BlockType } from '../types';
-import { CollapsiblePanelHeader, useCollapsiblePanel } from './CollapsiblePanel';
+import { useCollapsiblePanel, WorkspaceCard } from './CollapsiblePanel';
 
 interface BlockBinsProps {
   templates: BlockTemplate[];
@@ -18,46 +19,45 @@ export function BlockBins({
   const { open, toggle } = useCollapsiblePanel(defaultOpen);
 
   return (
-    <aside
-      className={`block-bins${open ? '' : ' panel-collapsed'}`}
-      aria-label="Block bins"
+    <WorkspaceCard
+      title="Block bins"
+      ariaLabel="Block bins"
+      open={open}
+      onToggle={toggle}
+      className="block-bins"
+      component="aside"
     >
-      <CollapsiblePanelHeader title="Block bins" open={open} onToggle={toggle} />
-      {open ? (
-        <>
-          <p className="hint">
-            Drag a template into a chapter, or use Add with a chapter selected.
-          </p>
-          <ul className="bin-list">
-            {templates.map((template) => (
-              <BinItem
-                key={template.id}
-                template={template}
-                disabled={!selectedChapterId}
-                onAdd={() => onAddToSelectedChapter(template.id)}
-              />
-            ))}
-          </ul>
-          <section className="local-store">
-            <h3>Local Block Store</h3>
-            <p className="hint">
-              Project templates only. Remote marketplace APIs are intentionally not
-              wired in this MVP.
-            </p>
-            <ul>
-              {templates.map((template) => (
-                <li key={`store-${template.id}`}>
-                  {template.name}{' '}
-                  <span className="muted">
-                    ({BLOCK_TYPE_LABELS[template.block_type as BlockType]})
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        </>
-      ) : null}
-    </aside>
+      <Content component="p" className="muted">
+        Drag a template into a chapter, or use Add with a chapter selected.
+      </Content>
+      <ul className="bin-list">
+        {templates.map((template) => (
+          <BinItem
+            key={template.id}
+            template={template}
+            disabled={!selectedChapterId}
+            onAdd={() => onAddToSelectedChapter(template.id)}
+          />
+        ))}
+      </ul>
+      <section className="local-store">
+        <h3>Local Block Store</h3>
+        <Content component="p" className="muted">
+          Project templates only. Remote marketplace APIs are intentionally not
+          wired in this MVP.
+        </Content>
+        <ul>
+          {templates.map((template) => (
+            <li key={`store-${template.id}`}>
+              {template.name}{' '}
+              <span className="muted">
+                ({BLOCK_TYPE_LABELS[template.block_type as BlockType]})
+              </span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    </WorkspaceCard>
   );
 }
 
@@ -76,19 +76,31 @@ function BinItem({
   });
 
   return (
-    <li
+    <Card
+      component="li"
       ref={setNodeRef}
-      className={`bin-item${isDragging ? ' dragging' : ''}`}
+      isCompact
+      className={isDragging ? 'dragging' : undefined}
       {...listeners}
       {...attributes}
     >
-      <div>
-        <strong>{template.name}</strong>
-        <div className="muted">{BLOCK_TYPE_LABELS[template.block_type as BlockType]}</div>
-      </div>
-      <button type="button" disabled={disabled} onClick={onAdd}>
-        Add
-      </button>
-    </li>
+      <CardBody>
+        <Flex
+          justifyContent={{ default: 'justifyContentSpaceBetween' }}
+          alignItems={{ default: 'alignItemsCenter' }}
+          spaceItems={{ default: 'spaceItemsSm' }}
+        >
+          <FlexItem>
+            <strong>{template.name}</strong>
+            <div className="muted">{BLOCK_TYPE_LABELS[template.block_type as BlockType]}</div>
+          </FlexItem>
+          <FlexItem>
+            <Button type="button" variant="primary" isDisabled={disabled} onClick={onAdd}>
+              Add
+            </Button>
+          </FlexItem>
+        </Flex>
+      </CardBody>
+    </Card>
   );
 }

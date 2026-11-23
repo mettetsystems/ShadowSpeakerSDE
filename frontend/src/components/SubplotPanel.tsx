@@ -1,8 +1,10 @@
 import { useRef } from 'react';
+import { Button, Flex, Form } from '@patternfly/react-core';
 import type { Subplot } from '../types';
 import { PLOT_ARCHETYPES, plotArchetypeOptionLabel } from '../plotArchetypes';
 import { usePanelAutosave } from '../hooks/usePanelAutosave';
-import { CollapsiblePanelHeader, useCollapsiblePanel } from './CollapsiblePanel';
+import { useCollapsiblePanel, WorkspaceCard } from './CollapsiblePanel';
+import { AreaField, SelectField, TextField } from './pfFields';
 
 const MAX_PHASES = 10;
 
@@ -96,194 +98,173 @@ export function SubplotPanel({ subplot, onClose, onSave, onAddPhase }: SubplotPa
   }
 
   return (
-    <aside
-      className={`subplot-panel${open ? '' : ' panel-collapsed'}`}
-      aria-label="Subplot editor"
+    <WorkspaceCard
+      title="Subplot"
+      ariaLabel="Subplot editor"
+      open={open}
+      onToggle={toggle}
+      className="subplot-panel"
+      component="aside"
+      mountBody
+      showActionsWhenCollapsed
+      actions={
+        <Button type="button" variant="link" isInline onClick={handleClose}>
+          Close
+        </Button>
+      }
     >
-      <CollapsiblePanelHeader
-        title="Subplot"
-        open={open}
-        onToggle={toggle}
-        showActionsWhenCollapsed
-        actions={
-          <button type="button" className="ghost" onClick={handleClose}>
-            Close
-          </button>
-        }
-      />
-
-      <form
+      <Form
         ref={formRef}
         className="stack"
-        hidden={!open}
         onInput={markDirty}
         onChange={markDirty}
         onSubmit={(event) => event.preventDefault()}
       >
-        <label>
-          Name
-          <input
-            name="name"
-            aria-label="Subplot name"
-            key={`name-${subplot.id}`}
-            defaultValue={subplot.name}
-            onBlur={(event) => {
-              const value = event.target.value.trim();
-              if (value && value !== subplot.name) {
-                onSave({ name: value });
-              }
-            }}
-          />
-        </label>
-        <label>
-          Description
-          <textarea
-            name="description"
-            aria-label="Subplot description"
-            key={`desc-${subplot.id}`}
-            defaultValue={subplot.description}
-            rows={3}
-            onBlur={(event) => {
-              if (event.target.value !== subplot.description) {
-                onSave({ description: event.target.value });
-              }
-            }}
-          />
-        </label>
+        <TextField
+          label="Name"
+          name="name"
+          aria-label="Subplot name"
+          key={`name-${subplot.id}`}
+          defaultValue={subplot.name}
+          onBlur={(event) => {
+            const value = event.target.value.trim();
+            if (value && value !== subplot.name) {
+              onSave({ name: value });
+            }
+          }}
+        />
+        <AreaField
+          label="Description"
+          name="description"
+          aria-label="Subplot description"
+          key={`desc-${subplot.id}`}
+          defaultValue={subplot.description}
+          rows={3}
+          onBlur={(event) => {
+            if (event.target.value !== subplot.description) {
+              onSave({ description: event.target.value });
+            }
+          }}
+        />
 
         <div className="subplot-archetype-row">
-          <label>
-            Plot archetype
-            <select
-              name="plot_archetype"
-              aria-label="Plot archetype"
-              key={`arch-${subplot.id}`}
-              defaultValue={subplot.plot_archetype ?? ''}
-              onChange={(event) => {
-                const value = event.target.value;
-                if (value !== (subplot.plot_archetype ?? '')) {
-                  onSave({ plot_archetype: value });
-                }
-              }}
-            >
-              <option value="">Select an archetype…</option>
-              {PLOT_ARCHETYPES.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {plotArchetypeOptionLabel(item)}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Delta
-            <textarea
-              name="delta"
-              aria-label="Delta"
-              key={`delta-${subplot.id}`}
-              defaultValue={subplot.delta ?? ''}
-              rows={3}
-              placeholder="How this plot diverges from the template…"
-              onBlur={(event) => {
-                if (event.target.value !== (subplot.delta ?? '')) {
-                  onSave({ delta: event.target.value });
-                }
-              }}
-            />
-          </label>
+          <SelectField
+            label="Plot archetype"
+            name="plot_archetype"
+            aria-label="Plot archetype"
+            key={`arch-${subplot.id}`}
+            defaultValue={subplot.plot_archetype ?? ''}
+            onChange={(_event, value) => {
+              if (value !== (subplot.plot_archetype ?? '')) {
+                onSave({ plot_archetype: value });
+              }
+            }}
+          >
+            <option value="">Select an archetype…</option>
+            {PLOT_ARCHETYPES.map((item) => (
+              <option key={item.id} value={item.id}>
+                {plotArchetypeOptionLabel(item)}
+              </option>
+            ))}
+          </SelectField>
+          <AreaField
+            label="Delta"
+            name="delta"
+            aria-label="Delta"
+            key={`delta-${subplot.id}`}
+            defaultValue={subplot.delta ?? ''}
+            rows={3}
+            placeholder="How this plot diverges from the template…"
+            onBlur={(event) => {
+              if (event.target.value !== (subplot.delta ?? '')) {
+                onSave({ delta: event.target.value });
+              }
+            }}
+          />
         </div>
 
-        <label>
-          Inciting Incident
-          <textarea
-            name="inciting_incident"
-            aria-label="Inciting Incident"
-            key={`ii-${subplot.id}`}
-            defaultValue={subplot.inciting_incident ?? ''}
-            rows={2}
-            onBlur={(event) => {
-              if (event.target.value !== (subplot.inciting_incident ?? '')) {
-                onSave({ inciting_incident: event.target.value });
-              }
-            }}
-          />
-        </label>
-        <label>
-          MacGuffin
-          <textarea
-            name="macguffin"
-            aria-label="MacGuffin"
-            key={`mac-${subplot.id}`}
-            defaultValue={subplot.macguffin ?? ''}
-            rows={2}
-            onBlur={(event) => {
-              if (event.target.value !== (subplot.macguffin ?? '')) {
-                onSave({ macguffin: event.target.value });
-              }
-            }}
-          />
-        </label>
-        <label>
-          Plot Twist (Peripeteia)
-          <textarea
-            name="plot_twist"
-            aria-label="Plot Twist (Peripeteia)"
-            key={`twist-${subplot.id}`}
-            defaultValue={subplot.plot_twist ?? ''}
-            rows={2}
-            onBlur={(event) => {
-              if (event.target.value !== (subplot.plot_twist ?? '')) {
-                onSave({ plot_twist: event.target.value });
-              }
-            }}
-          />
-        </label>
-        <label>
-          Deus ex Machina
-          <textarea
-            name="deus_ex_machina"
-            aria-label="Deus ex Machina"
-            key={`deus-${subplot.id}`}
-            defaultValue={subplot.deus_ex_machina ?? ''}
-            rows={2}
-            onBlur={(event) => {
-              if (event.target.value !== (subplot.deus_ex_machina ?? '')) {
-                onSave({ deus_ex_machina: event.target.value });
-              }
-            }}
-          />
-        </label>
+        <AreaField
+          label="Inciting Incident"
+          name="inciting_incident"
+          aria-label="Inciting Incident"
+          key={`ii-${subplot.id}`}
+          defaultValue={subplot.inciting_incident ?? ''}
+          rows={2}
+          onBlur={(event) => {
+            if (event.target.value !== (subplot.inciting_incident ?? '')) {
+              onSave({ inciting_incident: event.target.value });
+            }
+          }}
+        />
+        <AreaField
+          label="MacGuffin"
+          name="macguffin"
+          aria-label="MacGuffin"
+          key={`mac-${subplot.id}`}
+          defaultValue={subplot.macguffin ?? ''}
+          rows={2}
+          onBlur={(event) => {
+            if (event.target.value !== (subplot.macguffin ?? '')) {
+              onSave({ macguffin: event.target.value });
+            }
+          }}
+        />
+        <AreaField
+          label="Plot Twist (Peripeteia)"
+          name="plot_twist"
+          aria-label="Plot Twist (Peripeteia)"
+          key={`twist-${subplot.id}`}
+          defaultValue={subplot.plot_twist ?? ''}
+          rows={2}
+          onBlur={(event) => {
+            if (event.target.value !== (subplot.plot_twist ?? '')) {
+              onSave({ plot_twist: event.target.value });
+            }
+          }}
+        />
+        <AreaField
+          label="Deus ex Machina"
+          name="deus_ex_machina"
+          aria-label="Deus ex Machina"
+          key={`deus-${subplot.id}`}
+          defaultValue={subplot.deus_ex_machina ?? ''}
+          rows={2}
+          onBlur={(event) => {
+            if (event.target.value !== (subplot.deus_ex_machina ?? '')) {
+              onSave({ deus_ex_machina: event.target.value });
+            }
+          }}
+        />
 
         <div className="subplot-phases">
-          <div className="panel-header tight">
+          <Flex justifyContent={{ default: 'justifyContentSpaceBetween' }}>
             <h3>Phases</h3>
             <span className="muted">
               {phases.length} / {MAX_PHASES}
             </span>
-          </div>
+          </Flex>
           {phases.map((phase, index) => (
-            <label key={phase.id}>
-              Phase {index + 1}
-              <input
-                name={`phase_${phase.id}`}
-                aria-label={`Phase ${index + 1} description`}
-                key={phase.id}
-                defaultValue={phase.description}
-                placeholder="Short description…"
-                onBlur={(event) => {
-                  if (event.target.value !== phase.description) {
-                    onSave({
-                      phases: [{ id: phase.id, description: event.target.value }],
-                    });
-                  }
-                }}
-              />
-            </label>
+            <TextField
+              key={phase.id}
+              label={`Phase ${index + 1}`}
+              name={`phase_${phase.id}`}
+              aria-label={`Phase ${index + 1} description`}
+              defaultValue={phase.description}
+              placeholder="Short description…"
+              onBlur={(event) => {
+                if (event.target.value !== phase.description) {
+                  onSave({
+                    phases: [{ id: phase.id, description: event.target.value }],
+                  });
+                }
+              }}
+            />
           ))}
-          <button type="button" disabled={atCap} onClick={onAddPhase} aria-label="Add phase">
+          <Button type="button" variant="secondary" isDisabled={atCap} onClick={onAddPhase} aria-label="Add phase">
             + Add phase
-          </button>
+          </Button>
         </div>
-      </form>
-    </aside>
+      </Form>
+    </WorkspaceCard>
   );
 }

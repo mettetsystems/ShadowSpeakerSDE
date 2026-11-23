@@ -1,3 +1,4 @@
+import type { MouseEvent } from 'react';
 import { useDroppable } from '@dnd-kit/core';
 import {
   SortableContext,
@@ -5,6 +6,9 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
+import { Button, Card, CardBody, Content, Flex, Progress, Slider } from '@patternfly/react-core';
+import ArrowLeftIcon from '@patternfly/react-icons/dist/esm/icons/arrow-left-icon';
+import ArrowRightIcon from '@patternfly/react-icons/dist/esm/icons/arrow-right-icon';
 import {
   BLOCK_TYPE_LABELS,
   EMPTY_WRITING_TEXTURE,
@@ -29,7 +33,8 @@ import {
 import {
   settingSequenceInChapter,
 } from '../chapterBlocks';
-import { CollapsiblePanelHeader, useCollapsiblePanel } from './CollapsiblePanel';
+import { useCollapsiblePanel, WorkspaceCard } from './CollapsiblePanel';
+import { AreaField, DeviceChecks, SelectField, TextField } from './pfFields';
 
 interface ChapterWorkspaceProps {
   project: StoryProject;
@@ -66,16 +71,17 @@ export function ChapterWorkspace({
   const { open, toggle } = useCollapsiblePanel(defaultOpen);
 
   return (
-    <section
-      className={`workspace${open ? '' : ' panel-collapsed'}`}
-      aria-label="Chapter workspace"
+    <WorkspaceCard
+      title="Chapter workspace"
+      ariaLabel="Chapter workspace"
+      open={open}
+      onToggle={toggle}
+      className="workspace"
     >
-      <CollapsiblePanelHeader title="Chapter workspace" open={open} onToggle={toggle} />
-      {open ? (
-        chapters.length === 0 ? (
-          <p className="empty">Create a chapter to place story blocks.</p>
-        ) : (
-          <div className="chapter-columns">
+      {chapters.length === 0 ? (
+        <EmptyCopy>Create a chapter to place story blocks.</EmptyCopy>
+      ) : (
+        <div className="chapter-columns">
             {chapters.map((chapter, index) => (
               <ChapterColumn
                 key={chapter.id}
@@ -101,11 +107,14 @@ export function ChapterWorkspace({
                 onSetSettingSequence={onSetSettingSequence}
               />
             ))}
-          </div>
-        )
-      ) : null}
-    </section>
+        </div>
+      )}
+    </WorkspaceCard>
   );
+}
+
+function EmptyCopy({ children }: { children: string }) {
+  return <Content component="p" className="muted">{children}</Content>;
 }
 
 function ChapterColumn({
@@ -152,40 +161,45 @@ function ChapterColumn({
     data: { kind: 'chapter', chapterId: chapter.id },
   });
 
+  const stop = (event: MouseEvent) => event.stopPropagation();
+
   return (
-    <article
+    <Card
+      component="article"
       ref={setNodeRef}
+      isCompact
       className={`chapter-column${selected ? ' selected' : ''}${isOver ? ' drop-target' : ''}`}
       onClick={() => onSelectChapter(chapter.id)}
     >
-      <div className="chapter-toolbar">
-        <button
+      <CardBody>
+      <Flex className="chapter-toolbar" spaceItems={{ default: 'spaceItemsXs' }}>
+        <Button
           type="button"
-          className="ghost"
-          disabled={index === 0}
+          variant="plain"
+          icon={<ArrowLeftIcon />}
+          isDisabled={index === 0}
           aria-label={`Move ${chapter.title} left`}
           onClick={(event) => {
             event.stopPropagation();
             onMoveChapter(chapter.id, -1);
           }}
-        >
-          ←
-        </button>
-        <button
+        />
+        <Button
           type="button"
-          className="ghost"
-          disabled={index === total - 1}
+          variant="plain"
+          icon={<ArrowRightIcon />}
+          isDisabled={index === total - 1}
           aria-label={`Move ${chapter.title} right`}
           onClick={(event) => {
             event.stopPropagation();
             onMoveChapter(chapter.id, 1);
           }}
-        >
-          →
-        </button>
-        <button
+        />
+        <Button
           type="button"
-          className="danger ghost"
+          variant="link"
+          isDanger
+          isInline
           aria-label={`Delete ${chapter.title}`}
           onClick={(event) => {
             event.stopPropagation();
@@ -193,260 +207,173 @@ function ChapterColumn({
           }}
         >
           Delete
-        </button>
-      </div>
+        </Button>
+      </Flex>
 
-      <label>
-        Title
-        <input
-          defaultValue={chapter.title}
-          key={`${chapter.id}-title-${chapter.title}`}
-          onBlur={(event) => {
-            if (event.target.value !== chapter.title) {
-              onUpdateChapter(chapter.id, { title: event.target.value });
-            }
-          }}
-          onClick={(event) => event.stopPropagation()}
-        />
-      </label>
-      <label>
-        Subtitle
-        <input
-          defaultValue={chapter.subtitle ?? ''}
-          key={`${chapter.id}-subtitle-${chapter.subtitle ?? ''}`}
-          onBlur={(event) => {
-            const next = event.target.value || null;
-            if (next !== chapter.subtitle) {
-              onUpdateChapter(chapter.id, { subtitle: next });
-            }
-          }}
-          onClick={(event) => event.stopPropagation()}
-        />
-      </label>
-      <label>
-        Description
-        <textarea
-          defaultValue={chapter.description}
-          key={`${chapter.id}-description-${chapter.description}`}
-          rows={2}
-          onBlur={(event) => {
-            if (event.target.value !== chapter.description) {
-              onUpdateChapter(chapter.id, { description: event.target.value });
-            }
-          }}
-          onClick={(event) => event.stopPropagation()}
-        />
-      </label>
-      <label>
-        Timescale
-        <select
-          value={chapter.timescale}
-          onChange={(event) =>
-            onUpdateChapter(chapter.id, { timescale: event.target.value as Timescale })
+      <TextField
+        label="Title"
+        defaultValue={chapter.title}
+        key={`${chapter.id}-title-${chapter.title}`}
+        onBlur={(event) => {
+          if (event.target.value !== chapter.title) {
+            onUpdateChapter(chapter.id, { title: event.target.value });
           }
-          onClick={(event) => event.stopPropagation()}
-        >
-          {TIMESCALES.map((value) => (
-            <option key={value} value={value}>
-              {value}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label>
-        POV override
-        <select
-          aria-label={`POV override for ${chapter.title}`}
-          value={chapter.point_of_view_override ?? ''}
-          onChange={(event) => {
-            const value = event.target.value;
-            onUpdateChapter(chapter.id, {
-              point_of_view_override: value ? (value as NarrativePointOfView) : null,
-            });
-          }}
-          onClick={(event) => event.stopPropagation()}
-        >
-          <option value="">Use project default</option>
-          {POINT_OF_VIEWS.map((value) => (
-            <option key={value} value={value}>
-              {value.replace(/_/g, ' ')}
-            </option>
-          ))}
-        </select>
-      </label>
-      <fieldset
-        className="multi-select"
-        onClick={(event) => event.stopPropagation()}
+        }}
+        onClick={stop}
+      />
+      <TextField
+        label="Subtitle"
+        defaultValue={chapter.subtitle ?? ''}
+        key={`${chapter.id}-subtitle-${chapter.subtitle ?? ''}`}
+        onBlur={(event) => {
+          const next = event.target.value || null;
+          if (next !== chapter.subtitle) {
+            onUpdateChapter(chapter.id, { subtitle: next });
+          }
+        }}
+        onClick={stop}
+      />
+      <AreaField
+        label="Description"
+        defaultValue={chapter.description}
+        key={`${chapter.id}-description-${chapter.description}`}
+        rows={2}
+        onBlur={(event) => {
+          if (event.target.value !== chapter.description) {
+            onUpdateChapter(chapter.id, { description: event.target.value });
+          }
+        }}
+        onClick={stop}
+      />
+      <SelectField
+        label="Timescale"
+        value={chapter.timescale}
+        onChange={(_event, value) =>
+          onUpdateChapter(chapter.id, { timescale: value as Timescale })
+        }
+        onClick={stop}
       >
-        <legend>Pacing devices</legend>
-        {PACING_DEVICES.map((device) => {
-          const checked = (chapter.pacing_devices ?? []).includes(device.value);
-          return (
-            <label key={device.value} className="checkbox-row">
-              <input
-                type="checkbox"
-                checked={checked}
-                onChange={() => {
-                  const current = chapter.pacing_devices ?? [];
-                  const next = checked
-                    ? current.filter((item) => item !== device.value)
-                    : [...current, device.value];
-                  onUpdateChapter(chapter.id, { pacing_devices: next as PacingDevice[] });
-                }}
-              />
-              {device.label}
-            </label>
-          );
-        })}
-        <label>
-          Custom pacing device
-          <input
-            aria-label={`Custom pacing for ${chapter.title}`}
-            placeholder="Add custom and press Enter"
-            onKeyDown={(event) => {
-              if (event.key !== 'Enter') return;
-              event.preventDefault();
-              const value = event.currentTarget.value.trim();
-              if (!value) return;
-              const current = chapter.pacing_devices_custom ?? [];
-              if (current.includes(value)) return;
-              onUpdateChapter(chapter.id, { pacing_devices_custom: [...current, value] });
-              event.currentTarget.value = '';
-            }}
-          />
-        </label>
-        {(chapter.pacing_devices_custom ?? []).length > 0 ? (
-          <ul className="chip-list">
-            {(chapter.pacing_devices_custom ?? []).map((item) => (
-              <li key={item}>
-                <button
-                  type="button"
-                  className="secondary"
-                  onClick={() =>
-                    onUpdateChapter(chapter.id, {
-                      pacing_devices_custom: (chapter.pacing_devices_custom ?? []).filter(
-                        (entry) => entry !== item,
-                      ),
-                    })
-                  }
-                >
-                  {item} ×
-                </button>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-      </fieldset>
+        {TIMESCALES.map((value) => (
+          <option key={value} value={value}>
+            {value}
+          </option>
+        ))}
+      </SelectField>
+      <SelectField
+        label="POV override"
+        aria-label={`POV override for ${chapter.title}`}
+        value={chapter.point_of_view_override ?? ''}
+        onChange={(_event, value) =>
+          onUpdateChapter(chapter.id, {
+            point_of_view_override: value ? (value as NarrativePointOfView) : null,
+          })
+        }
+        onClick={stop}
+      >
+        <option value="">Use project default</option>
+        {POINT_OF_VIEWS.map((value) => (
+          <option key={value} value={value}>
+            {value.replace(/_/g, ' ')}
+          </option>
+        ))}
+      </SelectField>
+      <DeviceChecks
+        legend="Pacing devices"
+        devices={PACING_DEVICES}
+        selected={chapter.pacing_devices ?? []}
+        onToggle={(value) => {
+          const device = value as PacingDevice;
+          const current = chapter.pacing_devices ?? [];
+          const next = current.includes(device)
+            ? current.filter((item) => item !== device)
+            : [...current, device];
+          onUpdateChapter(chapter.id, { pacing_devices: next });
+        }}
+        customLabel="Custom pacing device"
+        customAriaLabel={`Custom pacing for ${chapter.title}`}
+        customPlaceholder="Add custom and press Enter"
+        customItems={chapter.pacing_devices_custom ?? []}
+        onAddCustom={(value) => {
+          const current = chapter.pacing_devices_custom ?? [];
+          if (current.includes(value)) return;
+          onUpdateChapter(chapter.id, { pacing_devices_custom: [...current, value] });
+        }}
+        onRemoveCustom={(item) =>
+          onUpdateChapter(chapter.id, {
+            pacing_devices_custom: (chapter.pacing_devices_custom ?? []).filter(
+              (entry) => entry !== item,
+            ),
+          })
+        }
+        onClick={stop}
+      />
       {(chapter.pacing_devices ?? []).includes('syntactic_pacing') ? (
-        <label>
-          Syntactic pacing notes
-          <input
-            aria-label={`Syntactic pacing notes for ${chapter.title}`}
-            defaultValue={chapter.syntactic_pacing_notes ?? ''}
-            key={`${chapter.id}-syn-${chapter.syntactic_pacing_notes ?? ''}`}
-            onBlur={(event) => {
-              if (event.target.value !== (chapter.syntactic_pacing_notes ?? '')) {
-                onUpdateChapter(chapter.id, { syntactic_pacing_notes: event.target.value });
-              }
-            }}
-            onClick={(event) => event.stopPropagation()}
-          />
-        </label>
+        <TextField
+          label="Syntactic pacing notes"
+          aria-label={`Syntactic pacing notes for ${chapter.title}`}
+          defaultValue={chapter.syntactic_pacing_notes ?? ''}
+          key={`${chapter.id}-syn-${chapter.syntactic_pacing_notes ?? ''}`}
+          onBlur={(event) => {
+            if (event.target.value !== (chapter.syntactic_pacing_notes ?? '')) {
+              onUpdateChapter(chapter.id, { syntactic_pacing_notes: event.target.value });
+            }
+          }}
+          onClick={stop}
+        />
       ) : null}
-      <fieldset
-        className="multi-select"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <legend>Suspense mechanisms</legend>
-        {SUSPENSE_MECHANISMS.map((device) => {
-          const checked = (chapter.suspense_mechanisms ?? []).includes(device.value);
-          return (
-            <label key={device.value} className="checkbox-row">
-              <input
-                type="checkbox"
-                checked={checked}
-                onChange={() => {
-                  const current = chapter.suspense_mechanisms ?? [];
-                  const next = checked
-                    ? current.filter((item) => item !== device.value)
-                    : [...current, device.value];
-                  onUpdateChapter(chapter.id, {
-                    suspense_mechanisms: next as SuspenseMechanism[],
-                  });
-                }}
-              />
-              {device.label}
-            </label>
-          );
-        })}
-        <label>
-          Custom suspense
-          <input
-            aria-label={`Custom suspense for ${chapter.title}`}
-            placeholder="Add custom mechanism and press Enter"
-            onKeyDown={(event) => {
-              if (event.key !== 'Enter') return;
-              event.preventDefault();
-              const value = event.currentTarget.value.trim();
-              if (!value) return;
-              const current = chapter.suspense_custom ?? [];
-              if (current.includes(value)) return;
-              onUpdateChapter(chapter.id, { suspense_custom: [...current, value] });
-              event.currentTarget.value = '';
-            }}
-          />
-        </label>
-        {(chapter.suspense_custom ?? []).length > 0 ? (
-          <ul className="chip-list">
-            {(chapter.suspense_custom ?? []).map((item) => (
-              <li key={item}>
-                <button
-                  type="button"
-                  className="secondary"
-                  onClick={() =>
-                    onUpdateChapter(chapter.id, {
-                      suspense_custom: (chapter.suspense_custom ?? []).filter(
-                        (entry) => entry !== item,
-                      ),
-                    })
-                  }
-                >
-                  {item} ×
-                </button>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-      </fieldset>
+      <DeviceChecks
+        legend="Suspense mechanisms"
+        devices={SUSPENSE_MECHANISMS}
+        selected={chapter.suspense_mechanisms ?? []}
+        onToggle={(value) => {
+          const device = value as SuspenseMechanism;
+          const current = chapter.suspense_mechanisms ?? [];
+          const next = current.includes(device)
+            ? current.filter((item) => item !== device)
+            : [...current, device];
+          onUpdateChapter(chapter.id, { suspense_mechanisms: next });
+        }}
+        customLabel="Custom suspense"
+        customAriaLabel={`Custom suspense for ${chapter.title}`}
+        customPlaceholder="Add custom mechanism and press Enter"
+        customItems={chapter.suspense_custom ?? []}
+        onAddCustom={(value) => {
+          const current = chapter.suspense_custom ?? [];
+          if (current.includes(value)) return;
+          onUpdateChapter(chapter.id, { suspense_custom: [...current, value] });
+        }}
+        onRemoveCustom={(item) =>
+          onUpdateChapter(chapter.id, {
+            suspense_custom: (chapter.suspense_custom ?? []).filter((entry) => entry !== item),
+          })
+        }
+        onClick={stop}
+      />
       <WritingTexturePanel chapter={chapter} onUpdateChapter={onUpdateChapter} />
-      <label>
-        Continuity summary
-        <textarea
-          defaultValue={chapter.continuity_summary}
-          key={`${chapter.id}-continuity-${chapter.continuity_summary}`}
-          rows={3}
-          onBlur={(event) => {
-            if (event.target.value !== chapter.continuity_summary) {
-              onUpdateChapter(chapter.id, { continuity_summary: event.target.value });
-            }
-          }}
-          onClick={(event) => event.stopPropagation()}
-        />
-      </label>
-      <label>
-        Draft prose
-        <textarea
-          defaultValue={chapter.draft_prose}
-          key={`${chapter.id}-draft-${chapter.draft_prose}`}
-          rows={5}
-          onBlur={(event) => {
-            if (event.target.value !== chapter.draft_prose) {
-              onUpdateChapter(chapter.id, { draft_prose: event.target.value });
-            }
-          }}
-          onClick={(event) => event.stopPropagation()}
-        />
-      </label>
+      <AreaField
+        label="Continuity summary"
+        defaultValue={chapter.continuity_summary}
+        key={`${chapter.id}-continuity-${chapter.continuity_summary}`}
+        rows={3}
+        onBlur={(event) => {
+          if (event.target.value !== chapter.continuity_summary) {
+            onUpdateChapter(chapter.id, { continuity_summary: event.target.value });
+          }
+        }}
+        onClick={stop}
+      />
+      <AreaField
+        label="Draft prose"
+        defaultValue={chapter.draft_prose}
+        key={`${chapter.id}-draft-${chapter.draft_prose}`}
+        rows={5}
+        onBlur={(event) => {
+          if (event.target.value !== chapter.draft_prose) {
+            onUpdateChapter(chapter.id, { draft_prose: event.target.value });
+          }
+        }}
+        onClick={stop}
+      />
 
       <SortableContext items={blocks.map((b) => b.id)} strategy={verticalListSortingStrategy}>
         <ul className="block-list">
@@ -469,7 +396,8 @@ function ChapterColumn({
           ))}
         </ul>
       </SortableContext>
-    </article>
+      </CardBody>
+    </Card>
   );
 }
 
@@ -523,13 +451,17 @@ function SortableBlockCard({
       : 0;
 
   return (
-    <li
+    <Card
+      component="li"
       ref={setNodeRef}
       style={style}
+      isCompact
       className={`block-card${selected ? ' selected' : ''}${isDragging ? ' dragging' : ''}`}
     >
-      <button
+      <CardBody>
+      <Button
         type="button"
+        variant="plain"
         className="block-select"
         onClick={(event) => {
           event.stopPropagation();
@@ -538,75 +470,66 @@ function SortableBlockCard({
       >
         <span className="muted">{BLOCK_TYPE_LABELS[block.block_type]}</span>
         <strong>{block.title || 'Untitled'}</strong>
-      </button>
+      </Button>
       {block.block_type === 'setting' ? (
-        <label className="setting-sequence" onClick={(event) => event.stopPropagation()}>
-          Sequence
-          <input
-            type="number"
-            min={1}
-            max={Math.max(settingCount, 1)}
-            value={settingSequence || 1}
-            aria-label={`Setting sequence for ${block.title || 'Untitled'}`}
-            onChange={(event) => {
-              const next = Number(event.target.value);
-              if (!Number.isFinite(next)) return;
-              onSetSettingSequence(chapter.id, block.id, next);
-            }}
-          />
-        </label>
+        <TextField
+          fieldClassName="setting-sequence"
+          label="Sequence"
+          type="number"
+          min={1}
+          max={Math.max(settingCount, 1)}
+          value={settingSequence || 1}
+          aria-label={`Setting sequence for ${block.title || 'Untitled'}`}
+          onClick={(event) => event.stopPropagation()}
+          onChange={(_event, value) => {
+            const next = Number(value);
+            if (!Number.isFinite(next)) return;
+            onSetSettingSequence(chapter.id, block.id, next);
+          }}
+        />
       ) : null}
-      <div className="block-actions">
-        <button type="button" className="ghost handle" {...attributes} {...listeners}>
+      <Flex className="block-actions" flexWrap={{ default: 'wrap' }} spaceItems={{ default: 'spaceItemsSm' }} alignItems={{ default: 'alignItemsFlexEnd' }}>
+        <Button type="button" variant="control" className="handle" {...attributes} {...listeners}>
           Drag
-        </button>
-        <label className="move-select">
-          Move to
-          <select
-            aria-label={`Move ${block.title} to chapter`}
-            value={currentChapterId}
-            onClick={(event) => event.stopPropagation()}
-            onChange={(event) => {
-              const target = event.target.value;
-              if (target !== currentChapterId) {
-                onMoveBlock(block.id, target);
-              }
-            }}
-          >
-            {chapters.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.title}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="move-select">
-          Clone to
-          <select
-            aria-label={`Clone ${block.title} to chapter`}
-            defaultValue=""
-            onClick={(event) => event.stopPropagation()}
-            onChange={(event) => {
-              const target = event.target.value;
-              if (target) {
-                onCloneBlock(block.id, target);
-                event.target.value = '';
-              }
-            }}
-          >
-            <option value="" disabled>
-              Choose chapter…
+        </Button>
+        <SelectField
+          label="Move to"
+          aria-label={`Move ${block.title} to chapter`}
+          value={currentChapterId}
+          onClick={(event) => event.stopPropagation()}
+          onChange={(_event, target) => {
+            if (target !== currentChapterId) {
+              onMoveBlock(block.id, target);
+            }
+          }}
+        >
+          {chapters.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.title}
             </option>
-            {chapters.map((item) => (
-              <option key={item.id} value={item.id}>
-                {item.title}
-              </option>
-            ))}
-          </select>
-        </label>
-        <button
+          ))}
+        </SelectField>
+        <SelectField
+          label="Clone to"
+          aria-label={`Clone ${block.title} to chapter`}
+          value=""
+          onClick={(event) => event.stopPropagation()}
+          onChange={(_event, target) => {
+            if (target) onCloneBlock(block.id, target);
+          }}
+        >
+          <option value="" disabled>
+            Choose chapter…
+          </option>
+          {chapters.map((item) => (
+            <option key={item.id} value={item.id}>
+              {item.title}
+            </option>
+          ))}
+        </SelectField>
+        <Button
           type="button"
-          className="danger"
+          variant="danger"
           aria-label={`Delete ${block.title || 'block'}`}
           onClick={(event) => {
             event.stopPropagation();
@@ -614,8 +537,8 @@ function SortableBlockCard({
           }}
         >
           Delete
-        </button>
-      </div>
+        </Button>
+      </Flex>
       {related.length > 0 ? (
         <ul className="link-list">
           {related.map((link) => {
@@ -633,7 +556,8 @@ function SortableBlockCard({
           })}
         </ul>
       ) : null}
-    </li>
+      </CardBody>
+    </Card>
   );
 }
 
@@ -663,62 +587,52 @@ function WritingTexturePanel({
   }
 
   return (
-    <fieldset
-      className="multi-select writing-texture"
-      onClick={(event) => event.stopPropagation()}
-    >
-      <legend>Writing Texture</legend>
-      <p className="writing-texture-lede">
+    <div className="writing-texture" onClick={(event) => event.stopPropagation()}>
+      <Content component="h3">Writing Texture</Content>
+      <Content component="p" className="muted">
         Density of advanced emotional-impact techniques for a ~3000–4000 word chapter.
         Assign up to {WRITING_TEXTURE_BUDGET} points total to constrain later prose agents.
-      </p>
-      <div
-        className={`writing-texture-budget${remaining === 0 ? ' spent' : ''}`}
-        aria-live="polite"
-      >
+      </Content>
+      <div className={remaining === 0 ? 'writing-texture-budget spent' : 'writing-texture-budget'} aria-live="polite">
         <strong>
           {used} / {WRITING_TEXTURE_BUDGET}
-        </strong>
+        </strong>{' '}
         <span className="muted">
           {remaining === 0 ? 'budget fully assigned' : `${remaining} points remaining`}
         </span>
-        <div
-          className="writing-texture-meter"
-          role="presentation"
-          style={{ ['--texture-used' as string]: `${(used / WRITING_TEXTURE_BUDGET) * 100}%` }}
-        />
       </div>
+      <Progress
+        value={used}
+        min={0}
+        max={WRITING_TEXTURE_BUDGET}
+        size="sm"
+        measureLocation="none"
+        aria-label="Writing texture budget"
+        variant={remaining === 0 ? 'danger' : undefined}
+      />
       {WRITING_TEXTURE_TECHNIQUES.map((technique) => {
         const value = texture[technique.value] ?? 0;
-        const maxForSlider = Math.min(WRITING_TEXTURE_BUDGET, value + remaining);
+        const maxForSlider = Math.max(1, Math.min(WRITING_TEXTURE_BUDGET, value + remaining));
         return (
-          <label key={technique.value} className="texture-scale-row">
+          <div key={technique.value} className="texture-scale-row">
             <span className="texture-scale-label">{technique.label}</span>
-            <input
-              type="range"
+            <Slider
               min={0}
               max={maxForSlider}
               step={1}
               value={value}
-              aria-label={`${technique.label} for ${chapter.title}`}
-              aria-valuemin={0}
-              aria-valuemax={maxForSlider}
-              aria-valuenow={value}
-              onChange={(event) => setTechnique(technique.value, Number(event.target.value))}
+              inputValue={value}
+              isInputVisible
+              isInputLive
+              inputAriaLabel={`${technique.label} for ${chapter.title}`}
+              thumbAriaLabel={`${technique.label} slider for ${chapter.title}`}
+              onChange={(_event, sliderValue, inputValue) =>
+                setTechnique(technique.value, inputValue ?? sliderValue)
+              }
             />
-            <input
-              type="number"
-              className="texture-scale-value"
-              min={0}
-              max={maxForSlider}
-              step={1}
-              value={value}
-              aria-label={`${technique.label} value for ${chapter.title}`}
-              onChange={(event) => setTechnique(technique.value, Number(event.target.value))}
-            />
-          </label>
+          </div>
         );
       })}
-    </fieldset>
+    </div>
   );
 }

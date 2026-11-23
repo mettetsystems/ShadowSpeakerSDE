@@ -4,6 +4,9 @@ import {
   useState,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
+import { Button, Content, Label, TextInput } from '@patternfly/react-core';
+import ArrowLeftIcon from '@patternfly/react-icons/dist/esm/icons/arrow-left-icon';
+import ArrowRightIcon from '@patternfly/react-icons/dist/esm/icons/arrow-right-icon';
 import type { StoryBlock, StoryProject, TimelineSlot } from '../types';
 import { BLOCK_TYPE_LABELS, orderedChapters, settingShadeIndex } from '../types';
 import { chapterBlocks } from '../chapterBlocks';
@@ -17,7 +20,7 @@ import {
   segmentsToChapterIds,
   type Segment,
 } from '../timelineSegments';
-import { CollapsiblePanelHeader, useCollapsiblePanel } from './CollapsiblePanel';
+import { useCollapsiblePanel, WorkspaceCard } from './CollapsiblePanel';
 
 const MAX_SLOTS = 100;
 
@@ -85,32 +88,26 @@ export function Timeline({
   const { open, toggle } = useCollapsiblePanel(defaultOpen);
 
   return (
-    <section
-      className={`timeline${open ? '' : ' panel-collapsed'}`}
-      aria-label="Story timeline"
+    <WorkspaceCard
+      title="Timeline"
+      ariaLabel="Story timeline"
+      open={open}
+      onToggle={toggle}
+      className="timeline"
+      actions={
+        <Button type="button" variant="secondary" isDisabled={atCap} onClick={() => onAddSlots(1)}>
+          Add row
+        </Button>
+      }
     >
-      <CollapsiblePanelHeader
-        title="Timeline"
-        open={open}
-        onToggle={toggle}
-        actions={
-          <div className="timeline-toolbar">
-            <span className="muted">
-              {chapters.length} chapter{chapters.length === 1 ? '' : 's'} · {slots.length} /{' '}
-              {MAX_SLOTS} rows · drag bars to move · handles to scale · Alt-click to gap · ← →
-              reorder chapters
-            </span>
-            <button type="button" disabled={atCap} onClick={() => onAddSlots(1)}>
-              Add row
-            </button>
-          </div>
-        }
-      />
-
-      {open ? (
-        chapters.length === 0 ? (
-          <p className="empty">Add a chapter to begin the timeline.</p>
-        ) : (
+      <Content component="p" className="muted">
+        {chapters.length} chapter{chapters.length === 1 ? '' : 's'} · {slots.length} /{' '}
+        {MAX_SLOTS} rows · drag bars to move · handles to scale · Alt-click to gap · ← →
+        reorder chapters
+      </Content>
+      {chapters.length === 0 ? (
+        <Content component="p" className="muted">Add a chapter to begin the timeline.</Content>
+      ) : (
           <div className="timeline-scroll">
             <div className="timeline-gantt" style={{ ['--gantt-cols' as string]: chapterTemplate }}>
               <div className="timeline-corner" />
@@ -121,33 +118,32 @@ export function Timeline({
                     className={`timeline-chapter-cell${selectedChapterId === chapter.id ? ' selected' : ''}`}
                   >
                     <div className="timeline-chapter-reorder">
-                      <button
+                      <Button
                         type="button"
-                        className="ghost"
-                        disabled={!onMoveChapter || index === 0}
+                        variant="plain"
+                        icon={<ArrowLeftIcon />}
+                        isDisabled={!onMoveChapter || index === 0}
                         aria-label={`Move ${chapter.title} left`}
                         onClick={() => onMoveChapter?.(chapter.id, -1)}
-                      >
-                        ←
-                      </button>
-                      <button
+                      />
+                      <Button
                         type="button"
-                        className="ghost"
-                        disabled={!onMoveChapter || index === chapters.length - 1}
+                        variant="plain"
+                        icon={<ArrowRightIcon />}
+                        isDisabled={!onMoveChapter || index === chapters.length - 1}
                         aria-label={`Move ${chapter.title} right`}
                         onClick={() => onMoveChapter?.(chapter.id, 1)}
-                      >
-                        →
-                      </button>
+                      />
                     </div>
-                    <button
+                    <Button
                       type="button"
+                      variant="control"
                       className={`timeline-chapter${selectedChapterId === chapter.id ? ' selected' : ''}`}
                       onClick={() => onSelectChapter(chapter.id)}
                     >
                       <strong>{chapter.title}</strong>
                       {chapter.subtitle ? <span>{chapter.subtitle}</span> : null}
-                    </button>
+                    </Button>
                     <ul className="timeline-chapter-blocks" aria-label={`Blocks in ${chapter.title}`}>
                       {chapterBlocks(chapter, project.blocks).length === 0 ? (
                         <li className="muted timeline-block-empty">No blocks</li>
@@ -157,8 +153,9 @@ export function Timeline({
                           const title = block.title || 'Untitled';
                           return (
                             <li key={block.id}>
-                              <button
+                              <Button
                                 type="button"
+                                variant="control"
                                 className={`timeline-block-chip${selectedBlockId === block.id ? ' selected' : ''}`}
                                 data-block-type={block.block_type}
                                 data-shade={timelineChipShade(block)}
@@ -168,7 +165,7 @@ export function Timeline({
                               >
                                 <span className="timeline-chip-type">{typeLabel}</span>
                                 <span className="timeline-chip-title">{title}</span>
-                              </button>
+                              </Button>
                             </li>
                           );
                         })
@@ -195,9 +192,8 @@ export function Timeline({
               ))}
             </div>
           </div>
-        )
-      ) : null}
-    </section>
+      )}
+    </WorkspaceCard>
   );
 }
 
@@ -375,15 +371,17 @@ function SlotRow({
           }
         }}
       >
-        <span className="pill subplot">row {rowIndex}</span>
-        <input
+        <Label color="teal" isCompact>
+          row {rowIndex}
+        </Label>
+        <TextInput
           aria-label={`Subplot row ${rowIndex} name`}
           placeholder="Name subplot…"
           defaultValue={slot.name}
           key={`${slot.id}-${slot.name}`}
           onBlur={(event) => {
-            if (event.target.value !== slot.name) {
-              onRename(event.target.value);
+            if (event?.target.value !== slot.name) {
+              onRename(event?.target.value ?? '');
             }
           }}
           onClick={(event) => event.stopPropagation()}

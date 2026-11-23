@@ -1,4 +1,13 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import {
+  Button,
+  Checkbox,
+  Flex,
+  Form,
+  FormSelect,
+  TextArea,
+  TextInput,
+} from '@patternfly/react-core';
 import {
   CHARACTER_ARCHETYPE_IDS,
   CHARACTER_ARCHETYPES,
@@ -22,7 +31,8 @@ import {
   settingSequenceInChapter,
 } from '../chapterBlocks';
 import { usePanelAutosave } from '../hooks/usePanelAutosave';
-import { CollapsiblePanelHeader, useCollapsiblePanel } from './CollapsiblePanel';
+import { useCollapsiblePanel, WorkspaceCard } from './CollapsiblePanel';
+import { AreaField, CheckField, RadioChoice, SelectField, TextField } from './pfFields';
 
 interface BlockEditorProps {
   block: StoryBlock;
@@ -97,62 +107,58 @@ export function BlockEditor({
   }
 
   return (
-    <aside
-      className={`block-editor${open ? '' : ' panel-collapsed'}`}
-      aria-label="Block editor"
+    <WorkspaceCard
+      title={title}
+      ariaLabel="Block editor"
+      open={open}
+      onToggle={toggle}
+      className="block-editor"
+      component="aside"
+      mountBody
+      showActionsWhenCollapsed
+      actions={
+        <Button type="button" variant="link" isInline onClick={handleClose}>
+          Close
+        </Button>
+      }
     >
-      <CollapsiblePanelHeader
-        title={title}
-        open={open}
-        onToggle={toggle}
-        showActionsWhenCollapsed
-        actions={
-          <button type="button" className="ghost" onClick={handleClose}>
-            Close
-          </button>
-        }
-      />
-      <form
+      <Form
         ref={formRef}
         className="stack"
-        hidden={!open}
         onSubmit={handleSubmit}
         onInput={markDirty}
         onChange={markDirty}
-        noValidate
       >
-        <label>
-          Title
-          <input
-            name="title"
-            defaultValue={block.title}
-            key={`${block.id}-title`}
-            aria-label="Title"
-          />
-        </label>
+        <TextField
+          label="Title"
+          name="title"
+          defaultValue={block.title}
+          key={`${block.id}-title`}
+          aria-label="Title"
+        />
         {renderTypedFields(
           block,
           project,
           onSetSettingSequence,
           handleDialogueLinesChange,
         )}
-        <div className="button-row">
-          <button type="submit">Save block</button>
+        <Flex className="button-row" flexWrap={{ default: 'wrap' }} spaceItems={{ default: 'spaceItemsSm' }}>
+          <Button type="submit" variant="primary">Save block</Button>
           {block.block_type === 'dialogue' && onSaveAsTemplate ? (
-            <button type="button" className="secondary" onClick={onSaveAsTemplate}>
+            <Button type="button" variant="secondary" onClick={onSaveAsTemplate}>
               Save as template
-            </button>
+            </Button>
           ) : null}
-          <button type="button" className="secondary" onClick={onStartLink}>
+          <Button type="button" variant="secondary" onClick={onStartLink}>
             Link to another block
-          </button>
-          <button type="button" className="danger" onClick={onDelete}>
+          </Button>
+          <Button type="button" variant="danger" onClick={onDelete}>
             Delete
-          </button>
-        </div>
+          </Button>
+        </Flex>
         {linkHint ? <p className="hint">{linkHint}</p> : null}
-      </form>
-    </aside>
+      </Form>
+    </WorkspaceCard>
   );
 }
 
@@ -173,6 +179,26 @@ function chapterCharacterOptions(project: StoryProject, blockId: string) {
   return chapter.block_ids
     .map((id) => project.blocks[id])
     .filter((item): item is StoryBlock => Boolean(item) && item.block_type === 'character');
+}
+
+function DialogueFlag({
+  label,
+  isChecked,
+  onChange,
+}: {
+  label: string;
+  isChecked: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  const id = useId();
+  return (
+    <Checkbox
+      id={id}
+      aria-label={label}
+      isChecked={isChecked}
+      onChange={(_event, checked) => onChange(checked)}
+    />
+  );
 }
 
 function DialogueScriptTable({
@@ -245,10 +271,10 @@ function DialogueScriptTable({
               <th scope="col">Conversation</th>
               <th scope="col">Subtext</th>
               <th scope="col">
-                <span className="visually-hidden">Reorder</span>
+                <span className="pf-v6-screen-reader">Reorder</span>
               </th>
               <th scope="col">
-                <span className="visually-hidden">Remove</span>
+                <span className="pf-v6-screen-reader">Remove</span>
               </th>
             </tr>
           </thead>
@@ -256,11 +282,11 @@ function DialogueScriptTable({
             {lines.map((line, index) => (
               <tr key={`${block.id}-line-${index}`}>
                 <td>
-                  <select
+                  <FormSelect
                     aria-label={`Character for line ${index + 1}`}
                     value={line.character_id ?? ''}
                     onChange={(event) => {
-                      const nextId = event.target.value || null;
+                      const nextId = event.currentTarget.value || null;
                       const selected = characters.find((item) => item.id === nextId);
                       updateLine(index, {
                         character_id: nextId,
@@ -274,126 +300,120 @@ function DialogueScriptTable({
                         {item.title || item.id}
                       </option>
                     ))}
-                  </select>
+                  </FormSelect>
                   {characters.length === 0 ? (
                     <span className="muted dialogue-script-hint">Add characters to this chapter</span>
                   ) : null}
                 </td>
                 <td>
                   <div className="dialogue-mode" role="radiogroup" aria-label={`Speech mode for line ${index + 1}`}>
-                    <label className="checkbox-row">
-                      <input
-                        type="radio"
-                        name={`speech_mode_${index}`}
-                        checked={!line.internal_monologue}
-                        onChange={() => updateLine(index, { internal_monologue: false })}
-                      />
-                      True dialogue
-                    </label>
-                    <label className="checkbox-row">
-                      <input
-                        type="radio"
-                        name={`speech_mode_${index}`}
-                        checked={line.internal_monologue}
-                        onChange={() => updateLine(index, { internal_monologue: true })}
-                      />
-                      Internal monologue
-                    </label>
+                    <RadioChoice
+                      name={`speech_mode_${index}`}
+                      label="True dialogue"
+                      isChecked={!line.internal_monologue}
+                      onChange={() => updateLine(index, { internal_monologue: false })}
+                    />
+                    <RadioChoice
+                      name={`speech_mode_${index}`}
+                      label="Internal monologue"
+                      isChecked={line.internal_monologue}
+                      onChange={() => updateLine(index, { internal_monologue: true })}
+                    />
                   </div>
                 </td>
                 <td>
-                  <input
+                  <TextInput
                     aria-label={`Action for line ${index + 1}`}
                     value={line.action}
                     placeholder="tick, glance…"
-                    onChange={(event) => updateLine(index, { action: event.target.value })}
+                    onChange={(_event, value) => updateLine(index, { action: value })}
                   />
                 </td>
                 <td>
-                  <input
+                  <TextInput
                     aria-label={`Emotion for line ${index + 1}`}
                     value={line.emotional_state}
-                    onChange={(event) => updateLine(index, { emotional_state: event.target.value })}
+                    onChange={(_event, value) => updateLine(index, { emotional_state: value })}
                   />
                 </td>
                 <td>
-                  <input
+                  <TextInput
                     aria-label={`Volume for line ${index + 1}`}
                     value={line.volume}
-                    onChange={(event) => updateLine(index, { volume: event.target.value })}
+                    onChange={(_event, value) => updateLine(index, { volume: value })}
                   />
                 </td>
                 <td className="dialogue-flag">
-                  <input
-                    type="checkbox"
-                    aria-label={`Overheard for line ${index + 1}`}
-                    checked={line.overheard}
-                    onChange={(event) => updateLine(index, { overheard: event.target.checked })}
+                  <DialogueFlag
+                    label={`Overheard for line ${index + 1}`}
+                    isChecked={line.overheard}
+                    onChange={(checked) => updateLine(index, { overheard: checked })}
                   />
                 </td>
                 <td className="dialogue-flag">
-                  <input
-                    type="checkbox"
-                    aria-label={`Fourth wall for line ${index + 1}`}
-                    checked={line.fourth_wall}
-                    onChange={(event) => updateLine(index, { fourth_wall: event.target.checked })}
+                  <DialogueFlag
+                    label={`Fourth wall for line ${index + 1}`}
+                    isChecked={line.fourth_wall}
+                    onChange={(checked) => updateLine(index, { fourth_wall: checked })}
                   />
                 </td>
                 <td>
-                  <textarea
+                  <TextArea
                     aria-label={`Conversation for line ${index + 1}`}
                     rows={2}
                     value={line.conversation}
-                    onChange={(event) => updateLine(index, { conversation: event.target.value })}
+                    onChange={(_event, value) => updateLine(index, { conversation: value })}
                   />
                 </td>
                 <td>
-                  <input
+                  <TextInput
                     aria-label={`Subtext for line ${index + 1}`}
                     value={line.subtext}
-                    onChange={(event) => updateLine(index, { subtext: event.target.value })}
+                    onChange={(_event, value) => updateLine(index, { subtext: value })}
                   />
                 </td>
                 <td>
                   <div className="dialogue-line-reorder">
-                    <button
+                    <Button
                       type="button"
-                      className="ghost"
-                      disabled={index === 0}
+                      variant="plain"
+                      isDisabled={index === 0}
                       aria-label={`Move line ${index + 1} up`}
                       onClick={() => moveLine(index, -1)}
                     >
                       ↑
-                    </button>
-                    <button
+                    </Button>
+                    <Button
                       type="button"
-                      className="ghost"
-                      disabled={index === lines.length - 1}
+                      variant="plain"
+                      isDisabled={index === lines.length - 1}
                       aria-label={`Move line ${index + 1} down`}
                       onClick={() => moveLine(index, 1)}
                     >
                       ↓
-                    </button>
+                    </Button>
                   </div>
                 </td>
                 <td>
-                  <button
+                  <Button
                     type="button"
-                    className="ghost"
+                    variant="link"
+                    isDanger
+                    isInline
                     aria-label={`Remove line ${index + 1}`}
                     onClick={() => removeLine(index)}
                   >
                     Remove
-                  </button>
+                  </Button>
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      <button type="button" className="secondary" onClick={addLine}>
+      <Button type="button" variant="secondary" onClick={addLine}>
         Add line
-      </button>
+      </Button>
     </div>
   );
 }
@@ -416,47 +436,40 @@ function renderTypedFields(
       return (
         <>
           {chapter && onSetSettingSequence ? (
-            <label>
-              Sequence in chapter
-              <input
-                type="number"
-                min={1}
-                max={Math.max(settingCount, 1)}
-                defaultValue={sequence || 1}
-                key={`seq-${block.id}-${sequence}`}
-                aria-label="Setting sequence in chapter"
-                onBlur={(event) => {
-                  const next = Number(event.target.value);
-                  if (!Number.isFinite(next) || next === sequence) return;
-                  onSetSettingSequence(block.id, next);
-                }}
-              />
-            </label>
-          ) : null}
-          <label>
-            Time of day
-            <input name="time_of_day" defaultValue={block.time_of_day} />
-          </label>
-          <label>
-            Environment state
-            <input name="environment_state" defaultValue={block.environment_state} />
-          </label>
-          <label>
-            Description
-            <textarea name="description" defaultValue={block.description} rows={3} />
-          </label>
-          <label>
-            Micro-settings (one per line)
-            <textarea
-              name="micro_settings"
-              defaultValue={block.micro_settings.join('\n')}
-              rows={3}
+            <TextField
+              label="Sequence in chapter"
+              type="number"
+              min={1}
+              max={Math.max(settingCount, 1)}
+              defaultValue={sequence || 1}
+              key={`seq-${block.id}-${sequence}`}
+              aria-label="Setting sequence in chapter"
+              onBlur={(event) => {
+                const next = Number(event.target.value);
+                if (!Number.isFinite(next) || next === sequence) return;
+                onSetSettingSequence(block.id, next);
+              }}
             />
-          </label>
-          <label>
-            Juxtaposition (optional)
-            <textarea name="juxtaposition" defaultValue={block.juxtaposition ?? ''} rows={2} />
-          </label>
+          ) : null}
+          <TextField label="Time of day" name="time_of_day" defaultValue={block.time_of_day} />
+          <TextField
+            label="Environment state"
+            name="environment_state"
+            defaultValue={block.environment_state}
+          />
+          <AreaField label="Description" name="description" defaultValue={block.description} rows={3} />
+          <AreaField
+            label="Micro-settings (one per line)"
+            name="micro_settings"
+            defaultValue={block.micro_settings.join('\n')}
+            rows={3}
+          />
+          <AreaField
+            label="Juxtaposition (optional)"
+            name="juxtaposition"
+            defaultValue={block.juxtaposition ?? ''}
+            rows={2}
+          />
           <fieldset className="multi-select">
             <legend>Characters in this setting</legend>
             {characterOptions(project).length === 0 ? (
@@ -465,15 +478,13 @@ function renderTypedFields(
               </p>
             ) : (
               characterOptions(project).map((item) => (
-                <label key={item.id} className="checkbox-row">
-                  <input
-                    type="checkbox"
-                    name="character_ids"
-                    value={item.id}
-                    defaultChecked={(block.character_ids ?? []).includes(item.id)}
-                  />
-                  {item.title || item.id}
-                </label>
+                <CheckField
+                  key={item.id}
+                  label={item.title || item.id}
+                  name="character_ids"
+                  value={item.id}
+                  defaultChecked={(block.character_ids ?? []).includes(item.id)}
+                />
               ))
             )}
           </fieldset>
@@ -483,87 +494,62 @@ function renderTypedFields(
     case 'character':
       return (
         <>
-          <label>
-            Attire
-            <input name="attire" defaultValue={block.attire} />
-          </label>
-          <label>
-            Appearance
-            <textarea name="appearance" defaultValue={block.appearance} rows={2} />
-          </label>
-          <label>
-            Smell
-            <input name="smell" defaultValue={block.smell} />
-          </label>
-          <label>
-            Personality
-            <textarea name="personality" defaultValue={block.personality} rows={2} />
-          </label>
+          <TextField label="Attire" name="attire" defaultValue={block.attire} />
+          <AreaField label="Appearance" name="appearance" defaultValue={block.appearance} rows={2} />
+          <TextField label="Smell" name="smell" defaultValue={block.smell} />
+          <AreaField label="Personality" name="personality" defaultValue={block.personality} rows={2} />
           <div className="archetype-row">
-            <label>
-              Character archetype
-              <select
-                name="archetype"
-                aria-label="Character archetype"
-                defaultValue={block.archetype}
-              >
-                <option value="">Select an archetype…</option>
-                {block.archetype && !CHARACTER_ARCHETYPE_IDS.has(block.archetype) ? (
-                  <option value={block.archetype}>{block.archetype} (custom)</option>
-                ) : null}
-                {CHARACTER_ARCHETYPES.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {characterArchetypeOptionLabel(item)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Delta
-              <textarea
-                name="archetype_delta"
-                aria-label="Character archetype delta"
-                defaultValue={block.archetype_delta ?? ''}
-                rows={3}
-                placeholder="How this character diverges from the template…"
-              />
-            </label>
-          </div>
-          <label>
-            Aura
-            <input name="aura" defaultValue={block.aura} />
-          </label>
-          <label>
-            Special skillsets (one per line)
-            <textarea
-              name="special_skillsets"
-              defaultValue={block.special_skillsets.join('\n')}
-              rows={2}
-            />
-          </label>
-          <label>
-            Personalized items (one per line)
-            <textarea
-              name="personalized_items"
-              defaultValue={block.personalized_items.join('\n')}
-              rows={2}
-            />
-          </label>
-          <label>
-            Character foil
-            <select
-              name="character_foil_id"
-              aria-label="Character foil"
-              defaultValue={block.character_foil_id ?? ''}
+            <SelectField
+              label="Character archetype"
+              name="archetype"
+              aria-label="Character archetype"
+              defaultValue={block.archetype}
             >
-              <option value="">None</option>
-              {foilOptions(project, block.id).map((item) => (
+              <option value="">Select an archetype…</option>
+              {block.archetype && !CHARACTER_ARCHETYPE_IDS.has(block.archetype) ? (
+                <option value={block.archetype}>{block.archetype} (custom)</option>
+              ) : null}
+              {CHARACTER_ARCHETYPES.map((item) => (
                 <option key={item.id} value={item.id}>
-                  {item.title || item.id}
+                  {characterArchetypeOptionLabel(item)}
                 </option>
               ))}
-            </select>
-          </label>
+            </SelectField>
+            <AreaField
+              label="Delta"
+              name="archetype_delta"
+              aria-label="Character archetype delta"
+              defaultValue={block.archetype_delta ?? ''}
+              rows={3}
+              placeholder="How this character diverges from the template…"
+            />
+          </div>
+          <TextField label="Aura" name="aura" defaultValue={block.aura} />
+          <AreaField
+            label="Special skillsets (one per line)"
+            name="special_skillsets"
+            defaultValue={block.special_skillsets.join('\n')}
+            rows={2}
+          />
+          <AreaField
+            label="Personalized items (one per line)"
+            name="personalized_items"
+            defaultValue={block.personalized_items.join('\n')}
+            rows={2}
+          />
+          <SelectField
+            label="Character foil"
+            name="character_foil_id"
+            aria-label="Character foil"
+            defaultValue={block.character_foil_id ?? ''}
+          >
+            <option value="">None</option>
+            {foilOptions(project, block.id).map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.title || item.id}
+              </option>
+            ))}
+          </SelectField>
         </>
       );
     case 'dialogue':
@@ -578,26 +564,22 @@ function renderTypedFields(
       const chapterCast = chapterCharacterOptions(project, block.id);
       return (
         <>
-          <label>
-            Group definition
-            <textarea
-              name="description"
-              defaultValue={block.description ?? ''}
-              rows={3}
-              aria-label="Group definition"
-              placeholder="Who they are, purpose, structure…"
-            />
-          </label>
-          <label>
-            Adversaries (optional)
-            <textarea
-              name="adversaries"
-              defaultValue={block.adversaries ?? ''}
-              rows={2}
-              aria-label="Group adversaries"
-              placeholder="Opposing groups, rivals, threats…"
-            />
-          </label>
+          <AreaField
+            label="Group definition"
+            name="description"
+            defaultValue={block.description ?? ''}
+            rows={3}
+            aria-label="Group definition"
+            placeholder="Who they are, purpose, structure…"
+          />
+          <AreaField
+            label="Adversaries (optional)"
+            name="adversaries"
+            defaultValue={block.adversaries ?? ''}
+            rows={2}
+            aria-label="Group adversaries"
+            placeholder="Opposing groups, rivals, threats…"
+          />
           <fieldset className="multi-select">
             <legend>Characters in this chapter group</legend>
             {chapterCast.length === 0 ? (
@@ -607,15 +589,13 @@ function renderTypedFields(
               </p>
             ) : (
               chapterCast.map((item) => (
-                <label key={item.id} className="checkbox-row">
-                  <input
-                    type="checkbox"
-                    name="character_ids"
-                    value={item.id}
-                    defaultChecked={(block.character_ids ?? []).includes(item.id)}
-                  />
-                  {item.title || item.id}
-                </label>
+                <CheckField
+                  key={item.id}
+                  label={item.title || item.id}
+                  name="character_ids"
+                  value={item.id}
+                  defaultChecked={(block.character_ids ?? []).includes(item.id)}
+                />
               ))
             )}
           </fieldset>
@@ -625,105 +605,79 @@ function renderTypedFields(
     case 'prose_builder':
       return (
         <>
-          <label>
-            Subject
-            <textarea
-              name="subject"
-              defaultValue={block.subject ?? ''}
-              rows={3}
-              aria-label="Prose subject"
-            />
-          </label>
+          <AreaField
+            label="Subject"
+            name="subject"
+            defaultValue={block.subject ?? ''}
+            rows={3}
+            aria-label="Prose subject"
+          />
           <fieldset className="multi-select">
             <legend>Figurative devices</legend>
             {FIGURATIVE_DEVICES.map((device) => (
-              <label key={device.value} className="checkbox-row">
-                <input
-                  type="checkbox"
-                  name="figurative_devices"
-                  value={device.value}
-                  defaultChecked={(block.figurative_devices ?? []).includes(device.value)}
-                />
-                {device.label}
-              </label>
-            ))}
-            <label>
-              Custom figurative devices (one per line)
-              <textarea
-                name="figurative_devices_custom"
-                aria-label="Custom figurative devices"
-                defaultValue={(block.figurative_devices_custom ?? []).join('\n')}
-                rows={2}
+              <CheckField
+                key={device.value}
+                label={device.label}
+                name="figurative_devices"
+                value={device.value}
+                defaultChecked={(block.figurative_devices ?? []).includes(device.value)}
               />
-            </label>
+            ))}
+            <AreaField
+              label="Custom figurative devices (one per line)"
+              name="figurative_devices_custom"
+              aria-label="Custom figurative devices"
+              defaultValue={(block.figurative_devices_custom ?? []).join('\n')}
+              rows={2}
+            />
           </fieldset>
         </>
       );
     case 'special_item':
       return (
         <>
-          <label>
-            Reaction
-            <input name="reaction" defaultValue={block.reaction} />
-          </label>
-          <label>
-            Significance
-            <textarea name="significance" defaultValue={block.significance} rows={2} />
-          </label>
-          <label>
-            What it does
-            <textarea name="what_it_does" defaultValue={block.what_it_does} rows={2} />
-          </label>
-          <label>
-            How it works
-            <textarea name="how_it_works" defaultValue={block.how_it_works} rows={2} />
-          </label>
-          <label>
-            Environmental effects
-            <textarea
-              name="environmental_effects"
-              defaultValue={block.environmental_effects}
-              rows={2}
-            />
-          </label>
+          <TextField label="Reaction" name="reaction" defaultValue={block.reaction} />
+          <AreaField label="Significance" name="significance" defaultValue={block.significance} rows={2} />
+          <AreaField label="What it does" name="what_it_does" defaultValue={block.what_it_does} rows={2} />
+          <AreaField label="How it works" name="how_it_works" defaultValue={block.how_it_works} rows={2} />
+          <AreaField
+            label="Environmental effects"
+            name="environmental_effects"
+            defaultValue={block.environmental_effects}
+            rows={2}
+          />
         </>
       );
     case 'vehicle':
       return (
         <>
-          <label>
-            Behaviors (one per line)
-            <textarea name="behaviors" defaultValue={block.behaviors.join('\n')} rows={2} />
-          </label>
-          <label>
-            Movement
-            <input name="movement" defaultValue={block.movement} />
-          </label>
-          <label>
-            Scale
-            <input name="scale" defaultValue={block.scale} />
-          </label>
-          <label>
-            Scope
-            <input name="scope" defaultValue={block.scope} />
-          </label>
+          <AreaField
+            label="Behaviors (one per line)"
+            name="behaviors"
+            defaultValue={block.behaviors.join('\n')}
+            rows={2}
+          />
+          <TextField label="Movement" name="movement" defaultValue={block.movement} />
+          <TextField label="Scale" name="scale" defaultValue={block.scale} />
+          <TextField label="Scope" name="scope" defaultValue={block.scope} />
         </>
       );
     case 'tool':
       return (
         <>
-          <label>
-            Behaviors (one per line)
-            <textarea name="behaviors" defaultValue={block.behaviors.join('\n')} rows={2} />
-          </label>
-          <label>
-            Description
-            <textarea name="description" defaultValue={block.description} rows={2} />
-          </label>
-          <label>
-            Properties (one per line)
-            <textarea name="properties" defaultValue={block.properties.join('\n')} rows={2} />
-          </label>
+          <AreaField
+            label="Behaviors (one per line)"
+            name="behaviors"
+            defaultValue={block.behaviors.join('\n')}
+            rows={2}
+          />
+          <AreaField label="Description" name="description" defaultValue={block.description} rows={2} />
+          <AreaField
+            label="Properties (one per line)"
+            name="properties"
+            defaultValue={block.properties.join('\n')}
+            rows={2}
+          />
         </>
       );
     default:

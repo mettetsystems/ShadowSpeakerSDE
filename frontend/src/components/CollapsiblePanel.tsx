@@ -1,4 +1,5 @@
-import { useId, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
+import { Button, Card, CardBody, CardHeader, CardTitle } from '@patternfly/react-core';
 
 export function useCollapsiblePanel(defaultOpen: boolean) {
   const [open, setOpen] = useState(defaultOpen);
@@ -27,21 +28,69 @@ export function CollapsiblePanelHeader({
 }: CollapsiblePanelHeaderProps) {
   const label = open ? `Collapse ${title}` : `Expand ${title}`;
   return (
-    <header className="panel-header">
-      <h2>{title}</h2>
-      <div className="panel-header-actions">
-        {open || showActionsWhenCollapsed ? actions : null}
-        <button
-          type="button"
-          className="ghost panel-toggle"
-          aria-expanded={open}
-          aria-label={label}
-          onClick={onToggle}
-        >
-          {open ? 'Collapse' : 'Expand'}
-        </button>
-      </div>
-    </header>
+    <CardHeader
+      actions={{
+        hasNoOffset: true,
+        actions: (
+          <>
+            {open || showActionsWhenCollapsed ? actions : null}
+            <Button
+              type="button"
+              variant="link"
+              isInline
+              aria-expanded={open}
+              aria-label={label}
+              onClick={onToggle}
+            >
+              {open ? 'Collapse' : 'Expand'}
+            </Button>
+          </>
+        ),
+      }}
+    >
+      <CardTitle component="h2">{title}</CardTitle>
+    </CardHeader>
+  );
+}
+
+interface WorkspaceCardProps {
+  title: string;
+  ariaLabel: string;
+  open: boolean;
+  onToggle: () => void;
+  actions?: ReactNode;
+  showActionsWhenCollapsed?: boolean;
+  component?: 'section' | 'aside' | 'article';
+  className?: string;
+  /** Keep children mounted while collapsed so in-progress form values survive. */
+  mountBody?: boolean;
+  children: ReactNode;
+}
+
+export function WorkspaceCard({
+  title,
+  ariaLabel,
+  open,
+  onToggle,
+  actions,
+  showActionsWhenCollapsed = false,
+  component = 'section',
+  className,
+  mountBody = false,
+  children,
+}: WorkspaceCardProps) {
+  const showBody = open || mountBody;
+  return (
+    <Card component={component} isCompact aria-label={ariaLabel} className={className}>
+      <CollapsiblePanelHeader
+        title={title}
+        open={open}
+        onToggle={onToggle}
+        actions={actions}
+        showActionsWhenCollapsed={showActionsWhenCollapsed}
+      />
+      {showBody ? <CardBody hidden={!open}>{children}</CardBody> : null}
+    </Card>
   );
 }
 
@@ -62,29 +111,24 @@ export function CollapsiblePanel({
   className,
   ariaLabel,
   defaultOpen = false,
-  as: Tag = 'section',
+  as = 'section',
   headerActions,
   showActionsWhenCollapsed = false,
   children,
 }: CollapsiblePanelProps) {
   const { open, toggle } = useCollapsiblePanel(defaultOpen);
-  const bodyId = useId();
-
   return (
-    <Tag
+    <WorkspaceCard
+      title={title}
+      ariaLabel={ariaLabel}
+      open={open}
+      onToggle={toggle}
+      actions={headerActions}
+      showActionsWhenCollapsed={showActionsWhenCollapsed}
+      component={as}
       className={`${className}${open ? '' : ' panel-collapsed'}`}
-      aria-label={ariaLabel}
     >
-      <CollapsiblePanelHeader
-        title={title}
-        open={open}
-        onToggle={toggle}
-        actions={headerActions}
-        showActionsWhenCollapsed={showActionsWhenCollapsed}
-      />
-      <div id={bodyId} hidden={!open} className="panel-body">
-        {children}
-      </div>
-    </Tag>
+      {children}
+    </WorkspaceCard>
   );
 }

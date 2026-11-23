@@ -1,5 +1,14 @@
 import { useEffect, useId, useState, type FormEvent } from 'react';
+import {
+  Button,
+  Form,
+  Modal,
+  ModalBody,
+  ModalFooter,
+  ModalHeader,
+} from '@patternfly/react-core';
 import type { ProjectSummary } from '../api';
+import { TextField } from './pfFields';
 
 interface DeleteProjectDialogProps {
   project: ProjectSummary;
@@ -15,7 +24,7 @@ export function DeleteProjectDialog({
   onConfirm,
 }: DeleteProjectDialogProps) {
   const titleId = useId();
-  const inputId = useId();
+  const formId = useId();
   const [typedName, setTypedName] = useState('');
   const matches = typedName === project.name;
 
@@ -30,42 +39,49 @@ export function DeleteProjectDialog({
   }
 
   return (
-    <div className="modal-backdrop" role="presentation" onClick={onCancel}>
-      <div
-        className="modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        onClick={(event) => event.stopPropagation()}
-      >
-        <h2 id={titleId}>Delete project</h2>
+    <Modal variant="small" isOpen aria-labelledby={titleId} onClose={onCancel}>
+      <ModalHeader title="Delete project" labelId={titleId} titleIconVariant="warning" />
+      <ModalBody>
         <p>
           This permanently removes <strong>{project.name}</strong> and all of its chapters,
           blocks, and timeline data from disk. This cannot be undone.
         </p>
-        <form onSubmit={(event) => void handleSubmit(event)}>
-          <label htmlFor={inputId}>
-            Type <strong>{project.name}</strong> to confirm
-            <input
-              id={inputId}
-              value={typedName}
-              onChange={(event) => setTypedName(event.target.value)}
-              autoFocus
-              autoComplete="off"
-              spellCheck={false}
-              disabled={busy}
-            />
-          </label>
-          <div className="modal-actions">
-            <button type="button" className="secondary" onClick={onCancel} disabled={busy}>
-              Cancel
-            </button>
-            <button type="submit" className="danger" disabled={!matches || busy}>
-              Delete project
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+        <Form id={formId} onSubmit={(event) => void handleSubmit(event)}>
+          <TextField
+            label={
+              <>
+                Type <strong>{project.name}</strong> to confirm
+              </>
+            }
+            aria-label={`Type ${project.name} to confirm`}
+            value={typedName}
+            onChange={(_event, value) => setTypedName(value)}
+            onKeyDown={(event) => {
+              if (event.key !== 'Enter') return;
+              event.preventDefault();
+              if (!matches || busy) return;
+              void onConfirm();
+            }}
+            autoFocus
+            autoComplete="off"
+            spellCheck={false}
+            isDisabled={busy}
+          />
+        </Form>
+      </ModalBody>
+      <ModalFooter>
+        <Button
+          type="button"
+          variant="danger"
+          isDisabled={!matches || busy}
+          onClick={() => void onConfirm()}
+        >
+          Delete project
+        </Button>
+        <Button type="button" variant="link" onClick={onCancel} isDisabled={busy}>
+          Cancel
+        </Button>
+      </ModalFooter>
+    </Modal>
   );
 }

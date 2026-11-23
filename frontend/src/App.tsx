@@ -8,7 +8,31 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from '@dnd-kit/core';
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useState, type ComponentProps, type FormEvent } from 'react';
+import {
+  Alert,
+  Button,
+  Card,
+  CardBody,
+  CardTitle,
+  Content,
+  EmptyState,
+  EmptyStateBody,
+  Flex,
+  FlexItem,
+  Form,
+  Label,
+  Masthead,
+  MastheadBrand,
+  MastheadContent,
+  MastheadMain,
+  Page,
+  PageSection,
+  Title,
+  Toolbar,
+  ToolbarContent,
+  ToolbarItem,
+} from '@patternfly/react-core';
 import { api, type ProjectSummary } from './api';
 import { BlockBins } from './components/BlockBins';
 import { BlockEditor } from './components/BlockEditor';
@@ -18,10 +42,8 @@ import { PlotPanel } from './components/PlotPanel';
 import { ReviewPanel } from './components/ReviewPanel';
 import { SubplotPanel } from './components/SubplotPanel';
 import { Timeline } from './components/Timeline';
-import {
-  CollapsiblePanelHeader,
-  useCollapsiblePanel,
-} from './components/CollapsiblePanel';
+import { useCollapsiblePanel, WorkspaceCard } from './components/CollapsiblePanel';
+import { DeviceChecks, SelectField, TextField } from './components/pfFields';
 import { useProjectWorkspace } from './hooks/useProjectWorkspace';
 import {
   POINT_OF_VIEWS,
@@ -33,6 +55,16 @@ import {
 } from './types';
 import { findChapterForBlock, reorderSettingSequence } from './chapterBlocks';
 import './App.css';
+
+function ExportLink({ href, children }: { href: string; children: string }) {
+  const linkProps = {
+    variant: 'link' as const,
+    component: 'a',
+    href,
+    download: '',
+  };
+  return <Button {...(linkProps as ComponentProps<typeof Button>)}>{children}</Button>;
+}
 
 export default function App() {
   const {
@@ -48,7 +80,7 @@ export default function App() {
     reload,
     mutate,
   } = useProjectWorkspace();
-  const [projectName, setProjectName] = useState('Harbor Lights');
+  const [projectName, setProjectName] = useState('Nutcracker');
   const [chapterTitle, setChapterTitle] = useState('');
   const [chapterSubtitle, setChapterSubtitle] = useState('');
   const [subplotName, setSubplotName] = useState('');
@@ -221,99 +253,132 @@ export default function App() {
     await mutate((id) => api.reorderChapters(id, next.map((chapter) => chapter.id)));
   }
 
+  const homeMasthead = (
+    <Masthead display={{ default: 'stack', lg: 'inline' }}>
+      <MastheadMain>
+        <MastheadBrand>
+          <div className="brand-lockup">
+            <p className="eyebrow">Story Development Environment</p>
+            <Title headingLevel="h1" size="2xl">
+              ShadowSpeakerSDE
+            </Title>
+          </div>
+        </MastheadBrand>
+      </MastheadMain>
+    </Masthead>
+  );
+
   if (ui.bootstrapping) {
     return (
-      <div className="app shell">
-        <header className="brand-bar">
-          <div>
-            <p className="eyebrow">Story Development Environment</p>
-            <h1>ShadowSpeakerSDE</h1>
-            <p className="lede">Loading saved projects…</p>
-          </div>
-        </header>
-      </div>
+      <Page masthead={homeMasthead}>
+        <PageSection>
+          <EmptyState>
+            <EmptyStateBody>Loading saved projects…</EmptyStateBody>
+          </EmptyState>
+        </PageSection>
+      </Page>
     );
   }
 
   if (!project) {
     return (
-      <div className="app shell">
-        <header className="brand-bar">
-          <div>
-            <p className="eyebrow">Story Development Environment</p>
-            <h1>ShadowSpeakerSDE</h1>
-            <p className="lede">
-              Design chapters, plots, and structured story blocks locally — then export
-              context for future writing agents.
-            </p>
-          </div>
-        </header>
-        <section className="project-list" aria-label="Saved projects">
-          <h2>Saved projects</h2>
-          {projects.length === 0 ? (
-            <p className="empty">
-              No saved projects yet. Create one below — it will be stored locally under{' '}
-              <code>backend/data/projects/</code> and appear here after reload.
-            </p>
-          ) : (
-            <ul>
-              {projects.map((item) => {
-                const isLast = item.id === lastProjectId;
-                return (
-                  <li key={item.id} className="project-row">
-                    <button
-                      type="button"
-                      className={`project-open${isLast ? ' recent' : ''}`}
-                      disabled={ui.busy}
-                      onClick={() => void openProject(item.id)}
-                    >
-                      <span className="project-open-name">
-                        {item.name}
-                        {isLast ? <span className="pill recent-pill">Recent</span> : null}
-                      </span>
-                      <span className="muted project-open-id">{item.id}</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="ghost project-delete"
-                      disabled={ui.busy}
-                      aria-label={`Delete ${item.name}`}
-                      onClick={() => setPendingDelete(item)}
-                    >
-                      Delete
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </section>
-        <form className="start-form" onSubmit={handleCreateProject}>
-          <label>
-            Project name
-            <input
-              value={projectName}
-              onChange={(event) => setProjectName(event.target.value)}
-              autoFocus
+      <Page masthead={homeMasthead}>
+        <PageSection className="workspace-stack" isFilled={false}>
+          <Content component="p">
+            Design chapters, plots, and structured story blocks locally — then export
+            context for future writing agents.
+          </Content>
+          <Card isCompact>
+            <CardTitle component="h2">Saved projects</CardTitle>
+            <CardBody>
+              {projects.length === 0 ? (
+                <EmptyState variant="sm">
+                  <EmptyStateBody>
+                    No saved projects yet. Create one below — it will be stored locally under{' '}
+                    <code>backend/data/projects/</code> and appear here after reload.
+                  </EmptyStateBody>
+                </EmptyState>
+              ) : (
+                <Flex
+                  direction={{ default: 'column' }}
+                  spaceItems={{ default: 'spaceItemsSm' }}
+                  aria-label="Saved projects"
+                >
+                  {projects.map((item) => {
+                    const isLast = item.id === lastProjectId;
+                    return (
+                      <Flex
+                        key={item.id}
+                        justifyContent={{ default: 'justifyContentSpaceBetween' }}
+                        alignItems={{ default: 'alignItemsCenter' }}
+                        spaceItems={{ default: 'spaceItemsMd' }}
+                      >
+                        <FlexItem grow={{ default: 'grow' }}>
+                          <Button
+                            type="button"
+                            variant="link"
+                            isInline
+                            isDisabled={ui.busy}
+                            onClick={() => void openProject(item.id)}
+                          >
+                            {item.name}
+                            {isLast ? (
+                              <Label color="blue" isCompact>
+                                Recent
+                              </Label>
+                            ) : null}
+                          </Button>
+                          <div className="muted project-id">{item.id}</div>
+                        </FlexItem>
+                        <FlexItem>
+                          <Button
+                            type="button"
+                            variant="link"
+                            isDanger
+                            isInline
+                            isDisabled={ui.busy}
+                            aria-label={`Delete ${item.name}`}
+                            onClick={() => setPendingDelete(item)}
+                          >
+                            Delete
+                          </Button>
+                        </FlexItem>
+                      </Flex>
+                    );
+                  })}
+                </Flex>
+              )}
+            </CardBody>
+          </Card>
+          <Card isCompact>
+            <CardBody>
+              <Form onSubmit={handleCreateProject}>
+                <TextField
+                  label="Project name"
+                  value={projectName}
+                  onChange={(_event, value) => setProjectName(value)}
+                  autoFocus
+                />
+                <Button type="submit" variant="primary" isDisabled={ui.busy}>
+                  Create story project
+                </Button>
+                {ui.error ? <Alert variant="danger" isInline title={ui.error} /> : null}
+              </Form>
+            </CardBody>
+          </Card>
+          {pendingDelete ? (
+            <DeleteProjectDialog
+              project={pendingDelete}
+              busy={ui.busy}
+              onCancel={() => setPendingDelete(null)}
+              onConfirm={async () => {
+                const ok = await deleteProject(pendingDelete.id);
+                if (ok) setPendingDelete(null);
+              }}
             />
-          </label>
-          <button type="submit" disabled={ui.busy}>
-            Create story project
-          </button>
-          {ui.error ? <p className="error">{ui.error}</p> : null}
-        </form>
-        {pendingDelete ? (
-          <DeleteProjectDialog
-            project={pendingDelete}
-            busy={ui.busy}
-            onCancel={() => setPendingDelete(null)}
-            onConfirm={async () => {
-              const ok = await deleteProject(pendingDelete.id);
-              if (ok) setPendingDelete(null);
-            }}
-          />
-        ) : null}
-      </div>
+          ) : null}
+        </PageSection>
+      </Page>
     );
   }
 
@@ -324,211 +389,213 @@ export default function App() {
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
     >
-      <div className="app shell project-view">
-        <header className="brand-bar compact">
-          <div>
-            <p className="eyebrow">ShadowSpeakerSDE</p>
-            <h1>{project.name}</h1>
-          </div>
-          <div className="toolbar">
-            <button type="button" className="secondary" onClick={() => void closeProject()} disabled={ui.busy}>
-              Projects
-            </button>
-            <button type="button" className="secondary" onClick={() => void openReview()} disabled={ui.busy}>
-              Review
-            </button>
-            <button type="button" className="secondary" onClick={() => void reload()} disabled={ui.busy}>
-              Reload
-            </button>
-            <a href={api.exportUrl(project.id, 'json')} download>
-              Export JSON
-            </a>
-            <a href={api.exportUrl(project.id, 'markdown')} download>
-              Export Markdown
-            </a>
-            <a href={api.exportUrl(project.id, 'writing-style')} download>
-              Export writing style
-            </a>
-            <a href={api.exportUrl(project.id, 'agent-pack')} download>
-              Export agent pack
-            </a>
-          </div>
-        </header>
+      <Page
+        masthead={
+          <Masthead display={{ default: 'stack', lg: 'inline' }}>
+            <MastheadMain>
+              <MastheadBrand>
+                <div className="brand-lockup">
+                  <p className="eyebrow">ShadowSpeakerSDE</p>
+                  <Title headingLevel="h1" size="xl">
+                    {project.name}
+                  </Title>
+                </div>
+              </MastheadBrand>
+            </MastheadMain>
+            <MastheadContent>
+              <Toolbar>
+                <ToolbarContent>
+                  <ToolbarItem>
+                    <Button type="button" variant="secondary" onClick={() => void closeProject()} isDisabled={ui.busy}>
+                      Projects
+                    </Button>
+                  </ToolbarItem>
+                  <ToolbarItem>
+                    <Button type="button" variant="secondary" onClick={() => void openReview()} isDisabled={ui.busy}>
+                      Review
+                    </Button>
+                  </ToolbarItem>
+                  <ToolbarItem>
+                    <Button type="button" variant="secondary" onClick={() => void reload()} isDisabled={ui.busy}>
+                      Reload
+                    </Button>
+                  </ToolbarItem>
+                  <ToolbarItem>
+                    <ExportLink href={api.exportUrl(project.id, 'json')}>Export JSON</ExportLink>
+                  </ToolbarItem>
+                  <ToolbarItem>
+                    <ExportLink href={api.exportUrl(project.id, 'markdown')}>Export Markdown</ExportLink>
+                  </ToolbarItem>
+                  <ToolbarItem>
+                    <ExportLink href={api.exportUrl(project.id, 'writing-style')}>
+                      Export writing style
+                    </ExportLink>
+                  </ToolbarItem>
+                  <ToolbarItem>
+                    <ExportLink href={api.exportUrl(project.id, 'agent-pack')}>Export agent pack</ExportLink>
+                  </ToolbarItem>
+                </ToolbarContent>
+              </Toolbar>
+            </MastheadContent>
+          </Masthead>
+        }
+      >
+        <PageSection className="workspace-stack" isFilled={false}>
+        {ui.error ? <Alert variant="danger" isInline title={ui.error} /> : null}
 
-        {ui.error ? <p className="error banner">{ui.error}</p> : null}
-
-        <section
-          className={`controls-row${controlsPanel.open ? '' : ' panel-collapsed'}`}
-          aria-label="Story controls"
+        <WorkspaceCard
+          title="Story controls"
+          ariaLabel="Story controls"
+          open={controlsPanel.open}
+          onToggle={controlsPanel.toggle}
+          className="controls-row"
         >
-          <CollapsiblePanelHeader
-            title="Story controls"
-            open={controlsPanel.open}
-            onToggle={controlsPanel.toggle}
-          />
-          {controlsPanel.open ? (
-            <div className="controls-row-body">
-          <form className="inline-form" onSubmit={handleAddChapter}>
-            <input
-              placeholder="Chapter title"
-              value={chapterTitle}
-              onChange={(event) => setChapterTitle(event.target.value)}
-              aria-label="Chapter title"
-            />
-            <input
-              placeholder="Optional subtitle"
-              value={chapterSubtitle}
-              onChange={(event) => setChapterSubtitle(event.target.value)}
-              aria-label="Chapter subtitle"
-            />
-            <button type="submit">Add chapter</button>
-          </form>
-          <form className="inline-form" onSubmit={handleAddSubplot}>
-            <input
-              placeholder="Subplot name"
-              value={subplotName}
-              onChange={(event) => setSubplotName(event.target.value)}
-              aria-label="Subplot name"
-            />
-            <button type="submit">Add subplot across chapters</button>
-          </form>
-          <form className="inline-form" onSubmit={handleAddPlot}>
-            <input
-              placeholder="Plot name"
-              value={plotName}
-              onChange={(event) => setPlotName(event.target.value)}
-              aria-label="Plot name"
-            />
-            <button type="submit">Add plot</button>
-          </form>
+          <Flex direction={{ default: 'column' }} spaceItems={{ default: 'spaceItemsMd' }}>
+          <Form onSubmit={handleAddChapter}>
+            <Flex flexWrap={{ default: 'wrap' }} spaceItems={{ default: 'spaceItemsSm' }} alignItems={{ default: 'alignItemsFlexEnd' }}>
+              <FlexItem grow={{ default: 'grow' }}>
+                <TextField
+                  label="Chapter title"
+                  aria-label="Chapter title"
+                  placeholder="Chapter title"
+                  value={chapterTitle}
+                  onChange={(_event, value) => setChapterTitle(value)}
+                />
+              </FlexItem>
+              <FlexItem grow={{ default: 'grow' }}>
+                <TextField
+                  label="Chapter subtitle"
+                  aria-label="Chapter subtitle"
+                  placeholder="Optional subtitle"
+                  value={chapterSubtitle}
+                  onChange={(_event, value) => setChapterSubtitle(value)}
+                />
+              </FlexItem>
+              <FlexItem>
+                <Button type="submit" variant="primary">Add chapter</Button>
+              </FlexItem>
+            </Flex>
+          </Form>
+          <Form onSubmit={handleAddSubplot}>
+            <Flex flexWrap={{ default: 'wrap' }} spaceItems={{ default: 'spaceItemsSm' }} alignItems={{ default: 'alignItemsFlexEnd' }}>
+              <FlexItem grow={{ default: 'grow' }}>
+                <TextField
+                  label="Subplot name"
+                  aria-label="Subplot name"
+                  placeholder="Subplot name"
+                  value={subplotName}
+                  onChange={(_event, value) => setSubplotName(value)}
+                />
+              </FlexItem>
+              <FlexItem>
+                <Button type="submit" variant="primary">Add subplot across chapters</Button>
+              </FlexItem>
+            </Flex>
+          </Form>
+          <Form onSubmit={handleAddPlot}>
+            <Flex flexWrap={{ default: 'wrap' }} spaceItems={{ default: 'spaceItemsSm' }} alignItems={{ default: 'alignItemsFlexEnd' }}>
+              <FlexItem grow={{ default: 'grow' }}>
+                <TextField
+                  label="Plot name"
+                  aria-label="Plot name"
+                  placeholder="Plot name"
+                  value={plotName}
+                  onChange={(_event, value) => setPlotName(value)}
+                />
+              </FlexItem>
+              <FlexItem>
+                <Button type="submit" variant="primary">Add plot</Button>
+              </FlexItem>
+            </Flex>
+          </Form>
           {project.plots.length > 0 ? (
-            <label className="inline-form">
-              Open plot
-              <select
-                aria-label="Open plot"
-                value={ui.selectedPlotId ?? ''}
-                onChange={(event) =>
-                  setUi((prev) => ({
-                    ...prev,
-                    selectedPlotId: event.target.value || null,
-                  }))
-                }
-              >
-                <option value="">Select plot…</option>
-                {project.plots.map((plot) => (
-                  <option key={plot.id} value={plot.id}>
-                    {plot.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ) : null}
-          <label className="inline-form">
-            Default POV
-            <select
-              value={project.narrative_defaults.point_of_view}
-              onChange={(event) => {
-                const value = event.target.value as NarrativePointOfView;
-                void mutate((id) => api.updateDefaults(id, { point_of_view: value }));
-              }}
+            <SelectField
+              label="Open plot"
+              aria-label="Open plot"
+              value={ui.selectedPlotId ?? ''}
+              onChange={(_event, value) =>
+                setUi((prev) => ({
+                  ...prev,
+                  selectedPlotId: value || null,
+                }))
+              }
             >
-              {POINT_OF_VIEWS.map((value) => (
-                <option key={value} value={value}>
-                  {value.replace(/_/g, ' ')}
+              <option value="">Select plot…</option>
+              {project.plots.map((plot) => (
+                <option key={plot.id} value={plot.id}>
+                  {plot.name}
                 </option>
               ))}
-            </select>
-          </label>
-          <fieldset className="inline-form multi-select structural-devices">
-            <legend>Structural devices</legend>
-            {STRUCTURAL_DEVICES.map((device) => {
-              const selected = (project.narrative_defaults.structural_devices ?? []).includes(
-                device.value,
-              );
-              return (
-                <label key={device.value} className="checkbox-row">
-                  <input
-                    type="checkbox"
-                    checked={selected}
-                    onChange={() => {
-                      const current = project.narrative_defaults.structural_devices ?? [];
-                      const next = selected
-                        ? current.filter((item) => item !== device.value)
-                        : [...current, device.value];
-                      void mutate((id) =>
-                        api.updateDefaults(id, {
-                          structural_devices: next as StructuralDevice[],
-                        }),
-                      );
-                    }}
-                  />
-                  {device.label}
-                </label>
-              );
-            })}
-            <label>
-              Custom structural device
-              <input
-                aria-label="Custom structural device"
-                placeholder="Add custom and press Enter"
-                onKeyDown={(event) => {
-                  if (event.key !== 'Enter') return;
-                  event.preventDefault();
-                  const value = event.currentTarget.value.trim();
-                  if (!value) return;
-                  const current = project.narrative_defaults.structural_devices_custom ?? [];
-                  if (current.includes(value)) return;
-                  void mutate((id) =>
-                    api.updateDefaults(id, {
-                      structural_devices_custom: [...current, value],
-                    }),
-                  );
-                  event.currentTarget.value = '';
-                }}
-              />
-            </label>
-            {(project.narrative_defaults.structural_devices_custom ?? []).length > 0 ? (
-              <ul className="chip-list">
-                {(project.narrative_defaults.structural_devices_custom ?? []).map((item) => (
-                  <li key={item}>
-                    <button
-                      type="button"
-                      className="secondary"
-                      onClick={() =>
-                        void mutate((id) =>
-                          api.updateDefaults(id, {
-                            structural_devices_custom: (
-                              project.narrative_defaults.structural_devices_custom ?? []
-                            ).filter((entry) => entry !== item),
-                          }),
-                        )
-                      }
-                    >
-                      {item} ×
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-          </fieldset>
-          <label className="inline-form grow">
-            Writing style material
-            <input
-              defaultValue={project.writing_style_material}
-              key={`style-${project.writing_style_material}`}
-              onBlur={(event) => {
-                const value = event.target.value;
-                if (value !== project.writing_style_material) {
-                  void mutate((id) =>
-                    api.updateDefaults(id, { writing_style_material: value }),
-                  );
-                }
-              }}
-            />
-          </label>
-            </div>
+            </SelectField>
           ) : null}
-        </section>
+          <SelectField
+            label="Default POV"
+            value={project.narrative_defaults.point_of_view}
+            onChange={(_event, value) => {
+              void mutate((id) =>
+                api.updateDefaults(id, { point_of_view: value as NarrativePointOfView }),
+              );
+            }}
+          >
+            {POINT_OF_VIEWS.map((value) => (
+              <option key={value} value={value}>
+                {value.replace(/_/g, ' ')}
+              </option>
+            ))}
+          </SelectField>
+          <DeviceChecks
+            className="structural-devices"
+            legend="Structural devices"
+            devices={STRUCTURAL_DEVICES}
+            selected={project.narrative_defaults.structural_devices ?? []}
+            onToggle={(value) => {
+              const device = value as StructuralDevice;
+              const current = project.narrative_defaults.structural_devices ?? [];
+              const next = current.includes(device)
+                ? current.filter((item) => item !== device)
+                : [...current, device];
+              void mutate((id) =>
+                api.updateDefaults(id, { structural_devices: next }),
+              );
+            }}
+            customLabel="Custom structural device"
+            customAriaLabel="Custom structural device"
+            customPlaceholder="Add custom and press Enter"
+            customItems={project.narrative_defaults.structural_devices_custom ?? []}
+            onAddCustom={(value) => {
+              const current = project.narrative_defaults.structural_devices_custom ?? [];
+              if (current.includes(value)) return;
+              void mutate((id) =>
+                api.updateDefaults(id, {
+                  structural_devices_custom: [...current, value],
+                }),
+              );
+            }}
+            onRemoveCustom={(item) =>
+              void mutate((id) =>
+                api.updateDefaults(id, {
+                  structural_devices_custom: (
+                    project.narrative_defaults.structural_devices_custom ?? []
+                  ).filter((entry) => entry !== item),
+                }),
+              )
+            }
+          />
+          <TextField
+            label="Writing style material"
+            defaultValue={project.writing_style_material}
+            key={`style-${project.writing_style_material}`}
+            onBlur={(event) => {
+              const value = event.target.value;
+              if (value !== project.writing_style_material) {
+                void mutate((id) =>
+                  api.updateDefaults(id, { writing_style_material: value }),
+                );
+              }
+            }}
+          />
+          </Flex>
+        </WorkspaceCard>
 
         <Timeline
           project={project}
@@ -735,8 +802,9 @@ export default function App() {
             />
           ) : null}
         </div>
-      </div>
-      <DragOverlay>{activeDragLabel ? <div className="drag-ghost">{activeDragLabel}</div> : null}</DragOverlay>
+        </PageSection>
+      </Page>
+      <DragOverlay>{activeDragLabel ? <Label color="blue">{activeDragLabel}</Label> : null}</DragOverlay>
     </DndContext>
   );
 }
