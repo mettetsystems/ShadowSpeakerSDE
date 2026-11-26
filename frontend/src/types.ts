@@ -248,6 +248,12 @@ export interface VehicleBlock extends BlockBase {
   movement: string;
   scale: string;
   scope: string;
+  dimensions: string;
+  armaments: string[];
+  cockpit_and_control_layout: string;
+  fuel_type: string;
+  speed: string;
+  travel_modes: string[];
 }
 
 export interface ToolBlock extends BlockBase {

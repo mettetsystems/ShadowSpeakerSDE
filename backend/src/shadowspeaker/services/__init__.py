@@ -26,6 +26,7 @@ from shadowspeaker.domain.mutations import (
     add_timeline_slots,
     associate_subplot_chapters,
     clone_block,
+    set_block_chapters,
     create_block_link,
     create_project,
     delete_block,
@@ -300,6 +301,7 @@ class ProjectService:
             block_id=payload["block_id"],
             target_chapter_id=payload["target_chapter_id"],
             target_index=payload.get("target_index"),
+            source_chapter_id=payload.get("source_chapter_id"),
         )
         return await self._repo.save(updated)
 
@@ -308,7 +310,17 @@ class ProjectService:
         updated = clone_block(
             project,
             block_id=payload["block_id"],
-            target_chapter_id=payload["target_chapter_id"],
+            target_chapter_id=payload.get("target_chapter_id"),
+            all_other_chapters=bool(payload.get("all_other_chapters")),
+        )
+        return await self._repo.save(updated)
+
+    async def set_block_chapters(self, project_id: str, payload: dict[str, Any]) -> StoryProject:
+        project = await self.get_project(project_id)
+        updated = set_block_chapters(
+            project,
+            payload["block_id"],
+            list(payload.get("chapter_ids") or []),
         )
         return await self._repo.save(updated)
 

@@ -40,6 +40,7 @@ from shadowspeaker.domain.mutations import (
     add_timeline_slots,
     associate_subplot_chapters,
     clone_block,
+    set_block_chapters,
     create_block_link,
     create_project,
     delete_block,
@@ -103,6 +104,31 @@ def test_parse_every_block_type() -> None:
     assert parsed[2].lines[0].conversation == "Hello"
     assert isinstance(parsed[3], SpecialItemBlock)
     assert isinstance(parsed[4], VehicleBlock)
+    assert parsed[4].dimensions == ""
+    assert parsed[4].armaments == []
+    assert parsed[4].cockpit_and_control_layout == ""
+    assert parsed[4].fuel_type == ""
+    assert parsed[4].speed == ""
+    assert parsed[4].travel_modes == []
+    detailed = parse_block(
+        {
+            "id": "5b",
+            "block_type": "vehicle",
+            "dimensions": "40 m × 12 m × 8 m",
+            "armaments": ["railgun"],
+            "cockpit_and_control_layout": "tandem seats, overhead yoke",
+            "fuel_type": "coal and sail",
+            "speed": "30 knots",
+            "travel_modes": ["sail", "steam"],
+        }
+    )
+    assert isinstance(detailed, VehicleBlock)
+    assert detailed.dimensions == "40 m × 12 m × 8 m"
+    assert detailed.armaments == ["railgun"]
+    assert detailed.cockpit_and_control_layout == "tandem seats, overhead yoke"
+    assert detailed.fuel_type == "coal and sail"
+    assert detailed.speed == "30 knots"
+    assert detailed.travel_modes == ["sail", "steam"]
     assert isinstance(parsed[5], ToolBlock)
     assert isinstance(parsed[6], GroupBlock)
     assert parsed[6].description == ""
@@ -756,6 +782,280 @@ def test_clone_block_keeps_original() -> None:
     assert cloned.blocks[source_id].title == "Harbor"
     assert cloned.blocks[new_id].title == "Copy Harbor"
     assert len(cloned.block_links) == link_count
+
+
+def test_clone_copies_setting_item_vehicle_tool_group_and_character() -> None:
+    project = create_project("Copies")
+    project = add_chapter(project, title="A")
+    project = add_chapter(project, title="B")
+    project = add_chapter(project, title="C")
+    a, b, c = project.chapters
+    specs = {
+        "setting": {
+            "title": "Harbor",
+            "time_of_day": "dawn",
+            "environment_state": "wet",
+            "description": "Salt and rope",
+            "micro_settings": ["pier"],
+            "juxtaposition": "calm against storm",
+        },
+        "special_item": {
+            "title": "Relic",
+            "reaction": "hum",
+            "significance": "heirloom",
+            "what_it_does": "opens locks",
+            "how_it_works": "warmth",
+            "environmental_effects": "frost",
+        },
+        "vehicle": {
+            "title": "Skiff",
+            "behaviors": ["drift"],
+            "movement": "sail",
+            "scale": "small",
+            "scope": "coastal",
+            "dimensions": "12 ft",
+            "armaments": ["hook"],
+            "cockpit_and_control_layout": "tiller",
+            "fuel_type": "wind",
+            "speed": "slow",
+            "travel_modes": ["water"],
+        },
+        "tool": {
+            "title": "Knife",
+            "behaviors": ["cut"],
+            "description": "bone handle",
+            "properties": ["sharp"],
+        },
+        "group": {
+            "title": "Crew",
+            "description": "Dock crew",
+            "adversaries": "Harbor watch",
+        },
+        "character": {
+            "title": "Mara",
+            "attire": "coat",
+            "appearance": "tall",
+            "smell": "ozone",
+            "personality": "sharp",
+            "archetype": "resilient_survivor",
+            "archetype_delta": "quieter",
+            "aura": "cold",
+            "special_skillsets": ["navigation"],
+            "personalized_items": ["compass"],
+        },
+    }
+    source_ids: dict[str, str] = {}
+    for block_type, patch in specs.items():
+        project = add_block_from_template(project, chapter_id=a.id, block_type=block_type)
+        source_id = project.chapters[0].block_ids[-1]
+        source_ids[block_type] = source_id
+        project = update_block(project, source_id, patch)
+
+    project = clone_block(project, block_id=source_ids["setting"], all_other_chapters=True)
+    for chapter in project.chapters[1:]:
+        cloned_id = chapter.block_ids[-1]
+        cloned = project.blocks[cloned_id]
+        assert cloned.block_type == "setting"
+        assert cloned.id != source_ids["setting"]
+        assert cloned.title == "Harbor"
+        assert cloned.description == "Salt and rope"
+        assert cloned.micro_settings == ["pier"]
+        assert cloned.color_variant == project.blocks[source_ids["setting"]].color_variant
+
+    for block_type, patch in specs.items():
+        if block_type == "setting":
+            continue
+        project = clone_block(
+            project, block_id=source_ids[block_type], target_chapter_id=b.id
+        )
+        cloned_id = project.chapters[1].block_ids[-1]
+        cloned = project.blocks[cloned_id]
+        assert cloned.block_type == block_type
+        assert cloned.id != source_ids[block_type]
+        for key, value in patch.items():
+            assert getattr(cloned, key) == value
+        assert project.blocks[source_ids[block_type]].title == patch["title"]
+
+    assert source_ids["character"] in project.chapters[0].block_ids
+    assert c.id == project.chapters[2].id
+    assert any(
+        project.blocks[bid].title == "Harbor" for bid in project.chapters[2].block_ids
+    )
+
+
+def test_clone_dialogue_keeps_only_speaking_characters() -> None:
+    project = create_project("Script")
+    project = add_chapter(project, title="A")
+    project = add_chapter(project, title="B")
+    a, b = project.chapters
+    project = add_block_from_template(project, chapter_id=a.id, block_type="character")
+    project = add_block_from_template(project, chapter_id=a.id, block_type="character")
+    project = add_block_from_template(project, chapter_id=a.id, block_type="character")
+    project = add_block_from_template(project, chapter_id=a.id, block_type="dialogue")
+    mara_id, jonah_id, extra_id, dialogue_id = project.chapters[0].block_ids
+    project = update_block(
+        project,
+        mara_id,
+        {"title": "Mara", "personality": "sharp", "character_foil_id": jonah_id},
+    )
+    project = update_block(project, jonah_id, {"title": "Jonah", "personality": "wry"})
+    project = update_block(project, extra_id, {"title": "Extra", "personality": "quiet"})
+    project = update_block(
+        project,
+        dialogue_id,
+        {
+            "title": "Argument",
+            "lines": [
+                {
+                    "character_id": mara_id,
+                    "character_label": "Mara",
+                    "conversation": "Stay back.",
+                    "action": "steps in",
+                },
+                {
+                    "character_id": jonah_id,
+                    "character_label": "Jonah",
+                    "conversation": "I live here.",
+                },
+                {
+                    "character_id": mara_id,
+                    "character_label": "Mara",
+                    "conversation": "Not tonight.",
+                },
+            ],
+        },
+    )
+
+    project = clone_block(project, block_id=dialogue_id, target_chapter_id=b.id)
+    target_ids = project.chapters[1].block_ids
+    titles = {project.blocks[bid].title: bid for bid in target_ids}
+    assert set(titles) == {"Mara", "Jonah", "Argument"}
+    assert "Extra" not in titles
+    cloned_mara = project.blocks[titles["Mara"]]
+    cloned_jonah = project.blocks[titles["Jonah"]]
+    dialogue = project.blocks[titles["Argument"]]
+    assert cloned_mara.id != mara_id
+    assert cloned_mara.personality == "sharp"
+    assert cloned_mara.character_foil_id == cloned_jonah.id
+    assert cloned_jonah.personality == "wry"
+    assert [line.character_id for line in dialogue.lines] == [
+        cloned_mara.id,
+        cloned_jonah.id,
+        cloned_mara.id,
+    ]
+    assert [line.conversation for line in dialogue.lines] == [
+        "Stay back.",
+        "I live here.",
+        "Not tonight.",
+    ]
+    assert project.blocks[dialogue_id].lines[0].character_id == mara_id
+    assert extra_id in project.chapters[0].block_ids
+    assert extra_id not in target_ids
+
+    project = add_block_from_template(project, chapter_id=b.id, block_type="character")
+    # A second clone reuses the Mara and Jonah already placed in the chapter.
+    before = list(project.chapters[1].block_ids)
+    project = clone_block(project, block_id=dialogue_id, target_chapter_id=b.id)
+    added = [bid for bid in project.chapters[1].block_ids if bid not in before]
+    assert len(added) == 1
+    assert project.blocks[added[0]].block_type == "dialogue"
+    assert [line.character_id for line in project.blocks[added[0]].lines] == [
+        cloned_mara.id,
+        cloned_jonah.id,
+        cloned_mara.id,
+    ]
+
+
+def test_attach_block_shares_state_and_referenced_characters() -> None:
+    project = create_project("Attach")
+    project = add_chapter(project, title="A")
+    project = add_chapter(project, title="B")
+    project = add_chapter(project, title="C")
+    a, b, c = project.chapters
+    project = add_block_from_template(project, chapter_id=a.id, block_type="character")
+    character_id = project.chapters[0].block_ids[0]
+    project = update_block(project, character_id, {"title": "Mara", "personality": "sharp"})
+    specs = {
+        "setting": {"title": "Harbor", "description": "wet", "character_ids": [character_id]},
+        "special_item": {"title": "Relic", "what_it_does": "glows"},
+        "vehicle": {"title": "Skiff", "speed": "slow"},
+        "tool": {"title": "Knife", "description": "bone handle"},
+        "group": {
+            "title": "Crew",
+            "description": "Dock crew",
+            "character_ids": [character_id],
+        },
+    }
+    source_ids: dict[str, str] = {}
+    for block_type, patch in specs.items():
+        project = add_block_from_template(project, chapter_id=a.id, block_type=block_type)
+        source_id = project.chapters[0].block_ids[-1]
+        source_ids[block_type] = source_id
+        project = update_block(project, source_id, patch)
+
+    for block_id in source_ids.values():
+        project = set_block_chapters(project, block_id, [a.id, b.id])
+
+    assert source_ids["setting"] in project.chapters[1].block_ids
+    assert source_ids["vehicle"] in project.chapters[1].block_ids
+    assert source_ids["group"] in project.chapters[1].block_ids
+    assert character_id in project.chapters[1].block_ids
+    assert project.blocks[source_ids["setting"]].description == "wet"
+    assert project.blocks[source_ids["group"]].character_ids == [character_id]
+    project = update_block(project, source_ids["vehicle"], {"speed": "fast"})
+    assert project.blocks[source_ids["vehicle"]].speed == "fast"
+    assert source_ids["vehicle"] in project.chapters[0].block_ids
+
+    project = set_block_chapters(project, source_ids["special_item"], [a.id])
+    assert source_ids["special_item"] not in project.chapters[1].block_ids
+    assert project.blocks[source_ids["special_item"]].what_it_does == "glows"
+    with pytest.raises(ValidationConflictError):
+        set_block_chapters(project, source_ids["tool"], [])
+
+    project = move_block(
+        project,
+        block_id=source_ids["tool"],
+        source_chapter_id=a.id,
+        target_chapter_id=c.id,
+    )
+    assert source_ids["tool"] not in project.chapters[0].block_ids
+    assert source_ids["tool"] in project.chapters[1].block_ids
+    assert source_ids["tool"] in project.chapters[2].block_ids
+    assert project.blocks[source_ids["tool"]].description == "bone handle"
+
+
+def test_attach_dialogue_keeps_the_same_speakers() -> None:
+    project = create_project("Attach script")
+    project = add_chapter(project, title="A")
+    project = add_chapter(project, title="B")
+    a, b = project.chapters
+    project = add_block_from_template(project, chapter_id=a.id, block_type="character")
+    project = add_block_from_template(project, chapter_id=a.id, block_type="character")
+    project = add_block_from_template(project, chapter_id=a.id, block_type="dialogue")
+    mara_id, extra_id, dialogue_id = project.chapters[0].block_ids
+    project = update_block(project, mara_id, {"title": "Mara"})
+    project = update_block(project, extra_id, {"title": "Extra"})
+    project = update_block(
+        project,
+        dialogue_id,
+        {
+            "title": "Argument",
+            "lines": [
+                {"character_id": mara_id, "character_label": "Mara", "conversation": "Stay back."}
+            ],
+        },
+    )
+
+    project = set_block_chapters(project, dialogue_id, [a.id, b.id])
+    assert dialogue_id in project.chapters[1].block_ids
+    assert mara_id in project.chapters[1].block_ids
+    assert extra_id not in project.chapters[1].block_ids
+    assert project.blocks[dialogue_id].lines[0].character_id == mara_id
+    assert (
+        sum(1 for block in project.blocks.values() if getattr(block, "title", "") == "Mara") == 1
+    )
+    with pytest.raises(ValidationConflictError):
+        set_block_chapters(project, mara_id, [a.id])
 
 
 def test_paint_timeline_slot_creates_and_updates_subplot() -> None:

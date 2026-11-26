@@ -16,6 +16,7 @@ import {
 import {
   FIGURATIVE_DEVICES,
   assertNever,
+  orderedChapters,
   emptyDialogueLine,
   ensureDialogueLines,
   isDialogueLineEmpty,
@@ -32,6 +33,7 @@ import {
 } from '../chapterBlocks';
 import { usePanelAutosave } from '../hooks/usePanelAutosave';
 import { useCollapsiblePanel, WorkspaceCard } from './CollapsiblePanel';
+import { ChapterMembershipFields } from './ChapterWorkspace';
 import { AreaField, CheckField, RadioChoice, SelectField, TextField } from './pfFields';
 
 interface BlockEditorProps {
@@ -43,6 +45,8 @@ interface BlockEditorProps {
   onDelete: () => void;
   onSaveAsTemplate?: () => void;
   onSetSettingSequence?: (blockId: string, sequence: number) => void;
+  onSetChapters?: (blockId: string, chapterIds: string[]) => void;
+  activeChapterId?: string | null;
   linkHint: string | null;
 }
 
@@ -62,6 +66,8 @@ export function BlockEditor({
   onDelete,
   onSaveAsTemplate,
   onSetSettingSequence,
+  onSetChapters,
+  activeChapterId = null,
   linkHint,
 }: BlockEditorProps) {
   const title = `Edit ${block.block_type.replace('_', ' ')}`;
@@ -136,11 +142,19 @@ export function BlockEditor({
           key={`${block.id}-title`}
           aria-label="Title"
         />
+        {onSetChapters ? (
+          <ChapterMembershipFields
+            block={block}
+            chapters={orderedChapters(project)}
+            onSetChapters={onSetChapters}
+          />
+        ) : null}
         {renderTypedFields(
           block,
           project,
           onSetSettingSequence,
           handleDialogueLinesChange,
+          activeChapterId,
         )}
         <Flex className="button-row" flexWrap={{ default: 'wrap' }} spaceItems={{ default: 'spaceItemsSm' }}>
           <Button type="submit" variant="primary">Save block</Button>
@@ -173,8 +187,24 @@ function characterOptions(project: StoryProject) {
   return Object.values(project.blocks).filter((item) => item.block_type === 'character');
 }
 
-function chapterCharacterOptions(project: StoryProject, blockId: string) {
-  const chapter = findChapterForBlock(project, blockId);
+function chapterForBlock(
+  project: StoryProject,
+  blockId: string,
+  preferredChapterId?: string | null,
+) {
+  if (preferredChapterId) {
+    const preferred = project.chapters.find((chapter) => chapter.id === preferredChapterId);
+    if (preferred?.block_ids.includes(blockId)) return preferred;
+  }
+  return findChapterForBlock(project, blockId);
+}
+
+function chapterCharacterOptions(
+  project: StoryProject,
+  blockId: string,
+  preferredChapterId?: string | null,
+) {
+  const chapter = chapterForBlock(project, blockId, preferredChapterId);
   if (!chapter) return [];
   return chapter.block_ids
     .map((id) => project.blocks[id])
@@ -204,14 +234,16 @@ function DialogueFlag({
 function DialogueScriptTable({
   block,
   project,
+  activeChapterId,
   onLinesChange,
 }: {
   block: DialogueBlock;
   project: StoryProject;
+  activeChapterId?: string | null;
   onLinesChange?: (lines: DialogueLine[]) => void;
 }) {
   const [lines, setLines] = useState<DialogueLine[]>(() => ensureDialogueLines(block.lines));
-  const characters = chapterCharacterOptions(project, block.id);
+  const characters = chapterCharacterOptions(project, block.id, activeChapterId);
   const linesKey = JSON.stringify(block.lines ?? []);
   const onLinesChangeRef = useRef(onLinesChange);
   onLinesChangeRef.current = onLinesChange;
@@ -423,10 +455,11 @@ function renderTypedFields(
   project: StoryProject,
   onSetSettingSequence?: (blockId: string, sequence: number) => void,
   onDialogueLinesChange?: (lines: DialogueLine[]) => void,
+  activeChapterId?: string | null,
 ) {
   switch (block.block_type) {
     case 'setting': {
-      const chapter = findChapterForBlock(project, block.id);
+      const chapter = chapterForBlock(project, block.id, activeChapterId);
       const sequence = chapter
         ? settingSequenceInChapter(chapter, project.blocks, block.id)
         : 0;
@@ -557,11 +590,12 @@ function renderTypedFields(
         <DialogueScriptTable
           block={block}
           project={project}
+          activeChapterId={activeChapterId}
           onLinesChange={onDialogueLinesChange}
         />
       );
     case 'group': {
-      const chapterCast = chapterCharacterOptions(project, block.id);
+      const chapterCast = chapterCharacterOptions(project, block.id, activeChapterId);
       return (
         <>
           <AreaField
@@ -660,6 +694,32 @@ function renderTypedFields(
           <TextField label="Movement" name="movement" defaultValue={block.movement} />
           <TextField label="Scale" name="scale" defaultValue={block.scale} />
           <TextField label="Scope" name="scope" defaultValue={block.scope} />
+          <TextField
+            label="Dimensions"
+            name="dimensions"
+            defaultValue={block.dimensions}
+            placeholder="Length, beam, height…"
+          />
+          <AreaField
+            label="Armaments (one per line)"
+            name="armaments"
+            defaultValue={block.armaments.join('\n')}
+            rows={2}
+          />
+          <AreaField
+            label="Cockpit and control layout"
+            name="cockpit_and_control_layout"
+            defaultValue={block.cockpit_and_control_layout}
+            rows={3}
+          />
+          <TextField label="Fuel type" name="fuel_type" defaultValue={block.fuel_type} />
+          <TextField label="Speed" name="speed" defaultValue={block.speed} />
+          <AreaField
+            label="Travel modes (one per line)"
+            name="travel_modes"
+            defaultValue={block.travel_modes.join('\n')}
+            rows={2}
+          />
         </>
       );
     case 'tool':
@@ -759,6 +819,12 @@ function buildPatch(
         movement: get('movement'),
         scale: get('scale'),
         scope: get('scope'),
+        dimensions: get('dimensions'),
+        armaments: listField(get('armaments')),
+        cockpit_and_control_layout: get('cockpit_and_control_layout'),
+        fuel_type: get('fuel_type'),
+        speed: get('speed'),
+        travel_modes: listField(get('travel_modes')),
       };
     case 'tool':
       return {

@@ -36,7 +36,7 @@ import {
 import { api, type ProjectSummary } from './api';
 import { BlockBins } from './components/BlockBins';
 import { BlockEditor } from './components/BlockEditor';
-import { ChapterWorkspace } from './components/ChapterWorkspace';
+import { ChapterWorkspace, CLONE_ALL_OTHER_CHAPTERS } from './components/ChapterWorkspace';
 import { DeleteProjectDialog } from './components/DeleteProjectDialog';
 import { PlotPanel } from './components/PlotPanel';
 import { ReviewPanel } from './components/ReviewPanel';
@@ -220,6 +220,7 @@ export default function App() {
           api.moveBlock(id, {
             block_id: blockId,
             target_chapter_id: overChapterId,
+            source_chapter_id: sourceChapterId,
           }),
         );
         return;
@@ -658,20 +659,28 @@ export default function App() {
             onDeleteChapter={(chapterId) =>
               void mutate((id) => api.deleteChapter(id, chapterId))
             }
-            onMoveBlock={(blockId, targetChapterId) =>
+            onMoveBlock={(blockId, targetChapterId, sourceChapterId) =>
               void mutate((id) =>
                 api.moveBlock(id, {
                   block_id: blockId,
                   target_chapter_id: targetChapterId,
+                  source_chapter_id: sourceChapterId,
                 }),
+              )
+            }
+            onSetBlockChapters={(blockId, chapterIds) =>
+              void mutate((id) =>
+                api.setBlockChapters(id, { block_id: blockId, chapter_ids: chapterIds }),
               )
             }
             onCloneBlock={(blockId, targetChapterId) =>
               void mutate((id) =>
-                api.cloneBlock(id, {
-                  block_id: blockId,
-                  target_chapter_id: targetChapterId,
-                }),
+                api.cloneBlock(
+                  id,
+                  targetChapterId === CLONE_ALL_OTHER_CHAPTERS
+                    ? { block_id: blockId, all_other_chapters: true }
+                    : { block_id: blockId, target_chapter_id: targetChapterId },
+                ),
               )
             }
             onDeleteBlock={(blockId) => {
@@ -732,6 +741,12 @@ export default function App() {
               onStartLink={() => {
                 setUi((prev) => ({ ...prev, linkSourceBlockId: selectedBlock.id }));
               }}
+              activeChapterId={ui.selectedChapterId}
+              onSetChapters={(blockId, chapterIds) =>
+                void mutate((id) =>
+                  api.setBlockChapters(id, { block_id: blockId, chapter_ids: chapterIds }),
+                )
+              }
               onSave={(patch) => {
                 void mutate((id) => api.patchBlock(id, selectedBlock.id, patch));
               }}
@@ -742,7 +757,11 @@ export default function App() {
                 void mutate((id) => api.deleteBlock(id, selectedBlock.id))
               }
               onSetSettingSequence={(blockId, sequence) => {
-                const chapter = findChapterForBlock(project, blockId);
+                const chapter =
+                  project.chapters.find(
+                    (item) =>
+                      item.id === ui.selectedChapterId && item.block_ids.includes(blockId),
+                  ) ?? findChapterForBlock(project, blockId);
                 if (!chapter) return;
                 const nextIds = reorderSettingSequence(
                   chapter,

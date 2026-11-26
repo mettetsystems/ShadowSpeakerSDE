@@ -20,6 +20,7 @@ from shadowspeaker.api.schemas import (
     CreateProjectRequest,
     CreateSubplotRequest,
     MoveBlockRequest,
+    SetBlockChaptersRequest,
     PaintTimelineSlotRequest,
     PatchBlockRequest,
     PatchChapterRequest,
@@ -281,6 +282,14 @@ async def remove_block(project_id: str, block_id: str, request: Request) -> dict
 @router.post("/projects/{project_id}/blocks/move")
 async def move_block(project_id: str, body: MoveBlockRequest, request: Request) -> dict[str, Any]:
     project = await _service(request).move_block(project_id, body.model_dump())
+    return dump_project(project)
+
+
+@router.post("/projects/{project_id}/blocks/chapters")
+async def set_block_chapters_route(
+    project_id: str, body: SetBlockChaptersRequest, request: Request
+) -> dict[str, Any]:
+    project = await _service(request).set_block_chapters(project_id, body.model_dump())
     return dump_project(project)
 
 

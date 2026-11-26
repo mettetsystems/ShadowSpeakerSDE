@@ -209,16 +209,34 @@ export const api = {
   },
   moveBlock(
     projectId: string,
-    body: { block_id: string; target_chapter_id: string; target_index?: number },
+    body: {
+      block_id: string;
+      target_chapter_id: string;
+      target_index?: number;
+      source_chapter_id?: string;
+    },
   ) {
     return request<ProjectEnvelope>(`/projects/${projectId}/blocks/move`, {
       method: 'POST',
       body: JSON.stringify(body),
     });
   },
+  setBlockChapters(
+    projectId: string,
+    body: { block_id: string; chapter_ids: string[] },
+  ) {
+    return request<ProjectEnvelope>(`/projects/${projectId}/blocks/chapters`, {
+      method: 'POST',
+      body: JSON.stringify(body),
+    });
+  },
   cloneBlock(
     projectId: string,
-    body: { block_id: string; target_chapter_id: string },
+    body: {
+      block_id: string;
+      target_chapter_id?: string;
+      all_other_chapters?: boolean;
+    },
   ) {
     return request<ProjectEnvelope>(`/projects/${projectId}/blocks/clone`, {
       method: 'POST',

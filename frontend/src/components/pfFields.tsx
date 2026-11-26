@@ -100,6 +100,7 @@ export function CheckField({
   defaultChecked,
   onChange,
   inputAriaLabel,
+  isDisabled,
 }: {
   label: ReactNode;
   name?: string;
@@ -108,6 +109,7 @@ export function CheckField({
   defaultChecked?: boolean;
   onChange?: (checked: boolean) => void;
   inputAriaLabel?: string;
+  isDisabled?: boolean;
 }) {
   const id = useId();
   return (
@@ -117,6 +119,7 @@ export function CheckField({
       value={value}
       label={label}
       aria-label={inputAriaLabel}
+      isDisabled={isDisabled}
       {...(typeof isChecked === 'boolean' ? { isChecked } : {})}
       {...(typeof defaultChecked === 'boolean' ? { defaultChecked } : {})}
       {...(onChange ? { onChange: (_event: React.FormEvent<HTMLInputElement>, checked: boolean) => onChange(checked) } : {})}

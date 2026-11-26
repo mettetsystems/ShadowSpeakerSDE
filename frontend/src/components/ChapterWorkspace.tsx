@@ -34,7 +34,66 @@ import {
   settingSequenceInChapter,
 } from '../chapterBlocks';
 import { useCollapsiblePanel, WorkspaceCard } from './CollapsiblePanel';
-import { AreaField, DeviceChecks, SelectField, TextField } from './pfFields';
+import { AreaField, CheckField, DeviceChecks, SelectField, TextField } from './pfFields';
+
+/** Clone-select value that copies the block into every chapter except its own. */
+export const CLONE_ALL_OTHER_CHAPTERS = '__all_other_chapters__';
+
+function placementId(chapterId: string, blockId: string): string {
+  return `placement:${chapterId}:${blockId}`;
+}
+
+export function ChapterMembershipFields({
+  block,
+  chapters,
+  onSetChapters,
+}: {
+  block: StoryBlock;
+  chapters: Chapter[];
+  onSetChapters: (blockId: string, chapterIds: string[]) => void;
+}) {
+  const title = block.title || 'Untitled';
+  const selectedIds = chapters
+    .filter((chapter) => chapter.block_ids.includes(block.id))
+    .map((chapter) => chapter.id);
+
+  return (
+    <fieldset
+      className="multi-select"
+      onClick={(event) => event.stopPropagation()}
+      onChange={(event) => event.stopPropagation()}
+    >
+      <legend>Chapters</legend>
+      <p className="muted">Checked chapters share this block’s state.</p>
+      {chapters.map((chapter) => {
+        const checked = selectedIds.includes(chapter.id);
+        const locked = checked && selectedIds.length === 1;
+        return (
+          <CheckField
+            key={chapter.id}
+            label={chapter.title}
+            isChecked={checked}
+            isDisabled={locked}
+            inputAriaLabel={
+              locked
+                ? `Keep ${title} in ${chapter.title}`
+                : checked
+                  ? `Remove ${title} from ${chapter.title}`
+                  : `Attach ${title} to ${chapter.title}`
+            }
+            onChange={(next) => {
+              const chapterIds = chapters
+                .filter((item) => (item.id === chapter.id ? next : selectedIds.includes(item.id)))
+                .map((item) => item.id);
+              if (chapterIds.length === 0) return;
+              onSetChapters(block.id, chapterIds);
+            }}
+          />
+        );
+      })}
+    </fieldset>
+  );
+}
 
 interface ChapterWorkspaceProps {
   project: StoryProject;
@@ -45,8 +104,9 @@ interface ChapterWorkspaceProps {
   onMoveChapter: (chapterId: string, direction: -1 | 1) => void;
   onUpdateChapter: (chapterId: string, patch: Record<string, unknown>) => void;
   onDeleteChapter: (chapterId: string) => void;
-  onMoveBlock: (blockId: string, targetChapterId: string) => void;
+  onMoveBlock: (blockId: string, targetChapterId: string, sourceChapterId: string) => void;
   onCloneBlock: (blockId: string, targetChapterId: string) => void;
+  onSetBlockChapters: (blockId: string, chapterIds: string[]) => void;
   onDeleteBlock: (blockId: string) => void;
   onSetSettingSequence: (chapterId: string, blockId: string, sequence: number) => void;
   defaultOpen?: boolean;
@@ -63,6 +123,7 @@ export function ChapterWorkspace({
   onDeleteChapter,
   onMoveBlock,
   onCloneBlock,
+  onSetBlockChapters,
   onDeleteBlock,
   onSetSettingSequence,
   defaultOpen = false,
@@ -103,6 +164,7 @@ export function ChapterWorkspace({
                 onDeleteChapter={onDeleteChapter}
                 onMoveBlock={onMoveBlock}
                 onCloneBlock={onCloneBlock}
+                onSetBlockChapters={onSetBlockChapters}
                 onDeleteBlock={onDeleteBlock}
                 onSetSettingSequence={onSetSettingSequence}
               />
@@ -134,6 +196,7 @@ function ChapterColumn({
   onDeleteChapter,
   onMoveBlock,
   onCloneBlock,
+  onSetBlockChapters,
   onDeleteBlock,
   onSetSettingSequence,
 }: {
@@ -151,8 +214,9 @@ function ChapterColumn({
   onMoveChapter: (chapterId: string, direction: -1 | 1) => void;
   onUpdateChapter: (chapterId: string, patch: Record<string, unknown>) => void;
   onDeleteChapter: (chapterId: string) => void;
-  onMoveBlock: (blockId: string, targetChapterId: string) => void;
+  onMoveBlock: (blockId: string, targetChapterId: string, sourceChapterId: string) => void;
   onCloneBlock: (blockId: string, targetChapterId: string) => void;
+  onSetBlockChapters: (blockId: string, chapterIds: string[]) => void;
   onDeleteBlock: (blockId: string) => void;
   onSetSettingSequence: (chapterId: string, blockId: string, sequence: number) => void;
 }) {
@@ -375,7 +439,10 @@ function ChapterColumn({
         onClick={stop}
       />
 
-      <SortableContext items={blocks.map((b) => b.id)} strategy={verticalListSortingStrategy}>
+      <SortableContext
+        items={blocks.map((b) => placementId(chapter.id, b.id))}
+        strategy={verticalListSortingStrategy}
+      >
         <ul className="block-list">
           {blocks.map((block) => (
             <SortableBlockCard
@@ -390,6 +457,7 @@ function ChapterColumn({
               onSelect={onSelectBlock}
               onMoveBlock={onMoveBlock}
               onCloneBlock={onCloneBlock}
+              onSetBlockChapters={onSetBlockChapters}
               onDeleteBlock={onDeleteBlock}
               onSetSettingSequence={onSetSettingSequence}
             />
@@ -412,6 +480,7 @@ function SortableBlockCard({
   onSelect,
   onMoveBlock,
   onCloneBlock,
+  onSetBlockChapters,
   onDeleteBlock,
   onSetSettingSequence,
 }: {
@@ -423,13 +492,14 @@ function SortableBlockCard({
   currentChapterId: string;
   chapter: Chapter;
   onSelect: (blockId: string) => void;
-  onMoveBlock: (blockId: string, targetChapterId: string) => void;
+  onMoveBlock: (blockId: string, targetChapterId: string, sourceChapterId: string) => void;
   onCloneBlock: (blockId: string, targetChapterId: string) => void;
+  onSetBlockChapters: (blockId: string, chapterIds: string[]) => void;
   onDeleteBlock: (blockId: string) => void;
   onSetSettingSequence: (chapterId: string, blockId: string, sequence: number) => void;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
-    id: block.id,
+    id: placementId(currentChapterId, block.id),
     data: { kind: 'block', blockId: block.id, chapterId: currentChapterId },
   });
 
@@ -499,7 +569,7 @@ function SortableBlockCard({
           onClick={(event) => event.stopPropagation()}
           onChange={(_event, target) => {
             if (target !== currentChapterId) {
-              onMoveBlock(block.id, target);
+              onMoveBlock(block.id, target, currentChapterId);
             }
           }}
         >
@@ -521,22 +591,46 @@ function SortableBlockCard({
           <option value="" disabled>
             Choose chapter…
           </option>
+          {chapters.some((item) => item.id !== currentChapterId) ? (
+            <option value={CLONE_ALL_OTHER_CHAPTERS}>All other chapters</option>
+          ) : null}
           {chapters.map((item) => (
             <option key={item.id} value={item.id}>
               {item.title}
             </option>
           ))}
         </SelectField>
+        <ChapterMembershipFields
+          block={block}
+          chapters={chapters}
+          onSetChapters={onSetBlockChapters}
+        />
         <Button
           type="button"
           variant="danger"
-          aria-label={`Delete ${block.title || 'block'}`}
+          aria-label={
+            chapters.filter((item) => item.block_ids.includes(block.id)).length > 1
+              ? `Remove ${block.title || 'block'} from this chapter`
+              : `Delete ${block.title || 'block'}`
+          }
           onClick={(event) => {
             event.stopPropagation();
+            const attached = chapters
+              .filter((item) => item.block_ids.includes(block.id))
+              .map((item) => item.id);
+            if (attached.length > 1) {
+              onSetBlockChapters(
+                block.id,
+                attached.filter((id) => id !== currentChapterId),
+              );
+              return;
+            }
             onDeleteBlock(block.id);
           }}
         >
-          Delete
+          {chapters.filter((item) => item.block_ids.includes(block.id)).length > 1
+            ? 'Remove'
+            : 'Delete'}
         </Button>
       </Flex>
       {related.length > 0 ? (

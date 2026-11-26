@@ -140,6 +140,12 @@ class VehicleBlock(BlockBase):
     movement: str = ""
     scale: str = ""
     scope: str = ""
+    dimensions: str = ""
+    armaments: list[str] = Field(default_factory=list)
+    cockpit_and_control_layout: str = ""
+    fuel_type: str = ""
+    speed: str = ""
+    travel_modes: list[str] = Field(default_factory=list)
 
 
 class ToolBlock(BlockBase):

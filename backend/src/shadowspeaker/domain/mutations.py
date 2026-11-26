@@ -600,21 +600,33 @@ def move_block(
     block_id: str,
     target_chapter_id: str,
     target_index: int | None = None,
+    source_chapter_id: str | None = None,
 ) -> StoryProject:
     updated = project.model_copy(deep=True)
     if block_id not in updated.blocks:
         raise NotFoundError(f"Block not found: {block_id}")
     target = _require_chapter(updated, target_chapter_id)
-    source = next((c for c in updated.chapters if block_id in c.block_ids), None)
-    if source is None:
-        raise ValidationConflictError(f"Block is not assigned to any chapter: {block_id}")
+    if source_chapter_id:
+        source = _require_chapter(updated, source_chapter_id)
+        if block_id not in source.block_ids:
+            raise ValidationConflictError(
+                f"Block is not in chapter {source_chapter_id}: {block_id}"
+            )
+    else:
+        source = next((c for c in updated.chapters if block_id in c.block_ids), None)
+        if source is None:
+            raise ValidationConflictError(f"Block is not assigned to any chapter: {block_id}")
 
     source.block_ids = [b for b in source.block_ids if b != block_id]
     insert_at = len(target.block_ids) if target_index is None else target_index
     insert_at = max(0, min(insert_at, len(target.block_ids)))
     # Avoid duplicate if moving within same chapter after removal.
     target.block_ids = [b for b in target.block_ids if b != block_id]
+    block = updated.blocks[block_id]
+    _attach_referenced_characters(updated, block, target)
+    insert_at = min(insert_at, len(target.block_ids))
     target.block_ids.insert(insert_at, block_id)
+    _validate_block_refs(updated, block)
     return updated
 
 
@@ -622,10 +634,37 @@ def clone_block(
     project: StoryProject,
     *,
     block_id: str,
-    target_chapter_id: str,
+    target_chapter_id: str | None = None,
     new_block_id: str | None = None,
+    all_other_chapters: bool = False,
 ) -> StoryProject:
-    """Duplicate a block into another chapter; original and links stay put."""
+    """Duplicate a block into another chapter; original and links stay put.
+
+    Every block type can be cloned. Dialogue also copies only the characters
+    who speak in it into the destination when they are not already there, and
+    rewires those lines to the destination cast.
+    """
+    if all_other_chapters:
+        if target_chapter_id is not None:
+            raise ValidationConflictError(
+                "Choose one chapter or all other chapters, not both"
+            )
+        if block_id not in project.blocks:
+            raise NotFoundError(f"Block not found: {block_id}")
+        updated = project
+        for chapter in project.chapters:
+            if block_id in chapter.block_ids:
+                continue
+            updated = clone_block(
+                updated,
+                block_id=block_id,
+                target_chapter_id=chapter.id,
+            )
+        return updated
+
+    if not target_chapter_id:
+        raise ValidationConflictError("target_chapter_id is required")
+
     updated = project.model_copy(deep=True)
     existing = updated.blocks.get(block_id)
     if existing is None:
@@ -641,10 +680,47 @@ def clone_block(
             for character_id in payload.get("character_ids", [])
             if character_id in target_ids
         ]
+    if existing.block_type == "dialogue":
+        payload["lines"] = _dialogue_lines_for_target(updated, target, payload.get("lines") or [])
     cloned = parse_block(payload)
     updated.blocks[cloned.id] = cloned
     target.block_ids.append(cloned.id)
     _validate_block_refs(updated, cloned)
+    return updated
+
+
+def set_block_chapters(
+    project: StoryProject,
+    block_id: str,
+    chapter_ids: list[str],
+) -> StoryProject:
+    """Show the same block in each listed chapter.
+
+    The block is not copied. Setting, group, and dialogue attachments also
+    place the characters they already reference into any newly checked chapter.
+    """
+    if not chapter_ids:
+        raise ValidationConflictError("A block must stay in at least one chapter")
+    updated = project.model_copy(deep=True)
+    block = updated.blocks.get(block_id)
+    if block is None:
+        raise NotFoundError(f"Block not found: {block_id}")
+    _assert_chapters_exist(updated, chapter_ids)
+    desired = list(dict.fromkeys(chapter_ids))
+    desired_ids = set(desired)
+
+    for chapter in updated.chapters:
+        if chapter.id not in desired_ids:
+            chapter.block_ids = [bid for bid in chapter.block_ids if bid != block_id]
+
+    for chapter_id in desired:
+        target = _require_chapter(updated, chapter_id)
+        if block_id in target.block_ids:
+            continue
+        _attach_referenced_characters(updated, block, target)
+        target.block_ids.append(block_id)
+
+    _validate_affected_blocks(updated)
     return updated
 
 
@@ -802,11 +878,146 @@ def _require_timeline_slot(project: StoryProject, slot_id: str) -> TimelineSlot:
     raise NotFoundError(f"Timeline slot not found: {slot_id}")
 
 
+def _dialogue_lines_for_target(
+    project: StoryProject,
+    target: Chapter,
+    lines: list[Any],
+) -> list[dict[str, Any]]:
+    """Copy dialogue lines, placing only the speaking characters in the target."""
+    remapped: dict[str, str] = {}
+    created_ids: set[str] = set()
+    copied: list[dict[str, Any]] = []
+    for line in lines:
+        if not isinstance(line, dict):
+            continue
+        next_line = dict(line)
+        character_id = next_line.get("character_id")
+        if character_id:
+            placed = _place_character_in_chapter(
+                project,
+                target,
+                str(character_id),
+                remapped,
+                created_ids,
+            )
+            next_line["character_id"] = placed
+            if placed and not str(next_line.get("character_label") or "").strip():
+                placed_block = project.blocks.get(placed)
+                if placed_block is not None:
+                    next_line["character_label"] = placed_block.title
+        copied.append(next_line)
+    _retarget_cloned_character_foils(project, remapped, created_ids)
+    return copied
+
+
+def _place_character_in_chapter(
+    project: StoryProject,
+    target: Chapter,
+    character_id: str,
+    remapped: dict[str, str],
+    created_ids: set[str],
+) -> str | None:
+    """Return a character id that lives in the target chapter.
+
+    Reuses the same block when it is already in the chapter, or another
+    character there with the same title. Otherwise clones that character only.
+    """
+    if character_id in remapped:
+        return remapped[character_id]
+    source = project.blocks.get(character_id)
+    if source is None or getattr(source, "block_type", None) != "character":
+        return None
+    if character_id in target.block_ids:
+        remapped[character_id] = character_id
+        return character_id
+    title = (source.title or "").strip()
+    if title:
+        for block_id in target.block_ids:
+            other = project.blocks.get(block_id)
+            if (
+                other is not None
+                and other.block_type == "character"
+                and (other.title or "").strip() == title
+            ):
+                remapped[character_id] = block_id
+                return block_id
+    payload = source.model_dump()
+    payload["id"] = _new_id("blk")
+    cloned = parse_block(payload)
+    project.blocks[cloned.id] = cloned
+    target.block_ids.append(cloned.id)
+    _validate_block_refs(project, cloned)
+    remapped[character_id] = cloned.id
+    created_ids.add(cloned.id)
+    return cloned.id
+
+
+def _retarget_cloned_character_foils(
+    project: StoryProject,
+    remapped: dict[str, str],
+    created_ids: set[str],
+) -> None:
+    """Point foils on newly cloned speakers at the cast placed in this chapter."""
+    for placed_id in created_ids:
+        block = project.blocks.get(placed_id)
+        foil_id = getattr(block, "character_foil_id", None) if block is not None else None
+        if not foil_id or foil_id not in remapped:
+            continue
+        target_foil = remapped[foil_id]
+        if target_foil == foil_id:
+            continue
+        data = block.model_dump()
+        data["character_foil_id"] = target_foil
+        retargeted = parse_block(data)
+        project.blocks[placed_id] = retargeted
+        _validate_block_refs(project, retargeted)
+
+
 def _chapter_holding_block(project: StoryProject, block_id: str) -> Chapter | None:
     for chapter in project.chapters:
         if block_id in chapter.block_ids:
             return chapter
     return None
+
+
+def _chapters_holding_block(project: StoryProject, block_id: str) -> list[Chapter]:
+    return [chapter for chapter in project.chapters if block_id in chapter.block_ids]
+
+
+def _referenced_character_ids(block: Any) -> list[str]:
+    block_type = getattr(block, "block_type", None)
+    if block_type in {"setting", "group"}:
+        return [str(character_id) for character_id in getattr(block, "character_ids", [])]
+    if block_type == "dialogue":
+        ids: list[str] = []
+        for line in getattr(block, "lines", []) or []:
+            character_id = getattr(line, "character_id", None)
+            if character_id:
+                ids.append(str(character_id))
+        return ids
+    return []
+
+
+def _attach_referenced_characters(project: StoryProject, block: Any, target: Chapter) -> None:
+    """Place characters this block already uses into the target chapter."""
+    for character_id in dict.fromkeys(_referenced_character_ids(block)):
+        character = project.blocks.get(character_id)
+        if character is None or character.block_type != "character":
+            continue
+        if character_id not in target.block_ids:
+            target.block_ids.append(character_id)
+
+
+def _validate_affected_blocks(project: StoryProject) -> None:
+    seen: set[str] = set()
+    for chapter in project.chapters:
+        for block_id in chapter.block_ids:
+            if block_id in seen:
+                continue
+            seen.add(block_id)
+            block = project.blocks.get(block_id)
+            if block is not None and block.block_type in {"group", "dialogue", "setting", "character"}:
+                _validate_block_refs(project, block)
 
 
 def _validate_block_refs(project: StoryProject, block: Any) -> None:
@@ -821,23 +1032,23 @@ def _validate_block_refs(project: StoryProject, block: Any) -> None:
                 raise ValidationConflictError("Character cannot be its own foil")
     if block_type in {"group", "setting"}:
         label = "Group" if block_type == "group" else "Setting"
-        chapter = _chapter_holding_block(project, block.id) if block_type == "group" else None
-        chapter_block_ids = set(chapter.block_ids) if chapter is not None else set()
+        chapters = _chapters_holding_block(project, block.id) if block_type == "group" else []
         for character_id in getattr(block, "character_ids", []):
             member = project.blocks.get(character_id)
             if member is None or member.block_type != "character":
                 raise NotFoundError(f"{label} character not found: {character_id}")
-            if (
-                block_type == "group"
-                and chapter is not None
-                and character_id not in chapter_block_ids
-            ):
-                raise ValidationConflictError(
-                    "Group character must belong to the same chapter as the group block"
-                )
+            if block_type == "group" and chapters:
+                missing = [
+                    chapter.title
+                    for chapter in chapters
+                    if character_id not in chapter.block_ids
+                ]
+                if missing:
+                    raise ValidationConflictError(
+                        "Group character must belong to every chapter that includes this group"
+                    )
     if block_type == "dialogue":
-        chapter = _chapter_holding_block(project, block.id)
-        chapter_block_ids = set(chapter.block_ids) if chapter is not None else set()
+        chapters = _chapters_holding_block(project, block.id)
         for line in getattr(block, "lines", []) or []:
             character_id = getattr(line, "character_id", None)
             if not character_id:
@@ -845,9 +1056,9 @@ def _validate_block_refs(project: StoryProject, block: Any) -> None:
             member = project.blocks.get(character_id)
             if member is None or member.block_type != "character":
                 raise NotFoundError(f"Dialogue character not found: {character_id}")
-            if chapter is not None and character_id not in chapter_block_ids:
+            if chapters and any(character_id not in chapter.block_ids for chapter in chapters):
                 raise ValidationConflictError(
-                    "Dialogue character must belong to the same chapter as the dialogue block"
+                    "Dialogue character must belong to every chapter that includes this dialogue"
                 )
 
 

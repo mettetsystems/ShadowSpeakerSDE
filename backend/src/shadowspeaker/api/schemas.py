@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from shadowspeaker.domain.models import (
     NarrativePointOfView,
@@ -130,11 +130,30 @@ class MoveBlockRequest(BaseModel):
     block_id: str
     target_chapter_id: str
     target_index: int | None = None
+    source_chapter_id: str | None = None
+
+
+class SetBlockChaptersRequest(BaseModel):
+    block_id: str
+    chapter_ids: list[str]
 
 
 class CloneBlockRequest(BaseModel):
     block_id: str
-    target_chapter_id: str
+    target_chapter_id: str | None = None
+    all_other_chapters: bool = False
+
+    @model_validator(mode="after")
+    def require_one_destination(self) -> CloneBlockRequest:
+        if self.all_other_chapters:
+            if self.target_chapter_id:
+                raise ValueError(
+                    "target_chapter_id cannot be set when cloning to all other chapters"
+                )
+            return self
+        if not self.target_chapter_id:
+            raise ValueError("target_chapter_id is required")
+        return self
 
 
 class ReorderBlocksRequest(BaseModel):

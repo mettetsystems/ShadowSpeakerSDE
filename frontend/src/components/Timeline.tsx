@@ -5,6 +5,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from 'react';
 import { Button, Content, Label, TextInput } from '@patternfly/react-core';
+import TimesIcon from '@patternfly/react-icons/dist/esm/icons/times-icon';
 import ArrowLeftIcon from '@patternfly/react-icons/dist/esm/icons/arrow-left-icon';
 import ArrowRightIcon from '@patternfly/react-icons/dist/esm/icons/arrow-right-icon';
 import type { StoryBlock, StoryProject, TimelineSlot } from '../types';
@@ -102,8 +103,8 @@ export function Timeline({
     >
       <Content component="p" className="muted">
         {chapters.length} chapter{chapters.length === 1 ? '' : 's'} · {slots.length} /{' '}
-        {MAX_SLOTS} rows · drag bars to move · handles to scale · Alt-click to gap · ← →
-        reorder chapters
+        {MAX_SLOTS} rows · drag bars to move · handles to scale · × removes a bar ·
+        Alt-click to gap · ← → reorder chapters
       </Content>
       {chapters.length === 0 ? (
         <Content component="p" className="muted">Add a chapter to begin the timeline.</Content>
@@ -416,6 +417,10 @@ function SlotRow({
             segment.start === segment.end
               ? (chapters[segment.start]?.title ?? label)
               : `${chapters[segment.start]?.title ?? ''} → ${chapters[segment.end]?.title ?? ''}`;
+          const removeWhere =
+            segment.start === segment.end
+              ? (chapters[segment.start]?.title ?? label)
+              : `${chapters[segment.start]?.title ?? ''} to ${chapters[segment.end]?.title ?? ''}`;
           return (
             <div
               key={`${slot.id}-seg-${segment.start}-${segment.end}-${segmentIndex}`}
@@ -458,6 +463,24 @@ function SlotRow({
                 onPointerDown={(event) => beginResize(event, segmentIndex, 'start', segments)}
               />
               <span className="gantt-bar-label">{spanLabel}</span>
+              <button
+                type="button"
+                className="gantt-bar-remove"
+                aria-label={`Remove ${label} block from ${removeWhere}`}
+                onPointerDown={(event) => event.stopPropagation()}
+                onClick={(event) => {
+                  event.preventDefault();
+                  event.stopPropagation();
+                  const next = new Set(display);
+                  for (let index = segment.start; index <= segment.end; index += 1) {
+                    const chapterId = orderedIds[index];
+                    if (chapterId) next.delete(chapterId);
+                  }
+                  commitCovered(next);
+                }}
+              >
+                <TimesIcon />
+              </button>
               <button
                 type="button"
                 className="gantt-handle end"

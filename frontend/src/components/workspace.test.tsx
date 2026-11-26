@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { api } from '../api';
 import { BlockEditor } from './BlockEditor';
-import { ChapterWorkspace } from './ChapterWorkspace';
+import { ChapterWorkspace, CLONE_ALL_OTHER_CHAPTERS } from './ChapterWorkspace';
 import { ReviewPanel } from './ReviewPanel';
 import { SubplotPanel } from './SubplotPanel';
 import { Timeline } from './Timeline';
@@ -173,6 +173,7 @@ function workspaceProps(overrides: Record<string, unknown> = {}) {
     onDeleteChapter: vi.fn(),
     onMoveBlock: vi.fn(),
     onCloneBlock: vi.fn(),
+    onSetBlockChapters: vi.fn(),
     onDeleteBlock: vi.fn(),
     onSetSettingSequence: vi.fn(),
     defaultOpen: true,
@@ -214,7 +215,7 @@ describe('chapter and timeline rendering', () => {
     const onMoveBlock = vi.fn();
     withDnd(<ChapterWorkspace {...workspaceProps({ onMoveBlock })} />);
     await user.selectOptions(screen.getByLabelText('Move Harbor to chapter'), 'ch_b');
-    expect(onMoveBlock).toHaveBeenCalledWith('blk_setting', 'ch_b');
+    expect(onMoveBlock).toHaveBeenCalledWith('blk_setting', 'ch_b', 'ch_a');
   });
 
   it('clones a block with the clone selector', async () => {
@@ -223,6 +224,90 @@ describe('chapter and timeline rendering', () => {
     withDnd(<ChapterWorkspace {...workspaceProps({ onCloneBlock })} />);
     await user.selectOptions(screen.getByLabelText('Clone Harbor to chapter'), 'ch_b');
     expect(onCloneBlock).toHaveBeenCalledWith('blk_setting', 'ch_b');
+  });
+
+  it('clones a block into every other chapter', async () => {
+    const user = userEvent.setup();
+    const onCloneBlock = vi.fn();
+    withDnd(<ChapterWorkspace {...workspaceProps({ onCloneBlock })} />);
+    await user.selectOptions(
+      screen.getByLabelText('Clone Harbor to chapter'),
+      CLONE_ALL_OTHER_CHAPTERS,
+    );
+    expect(onCloneBlock).toHaveBeenCalledWith('blk_setting', CLONE_ALL_OTHER_CHAPTERS);
+  });
+
+  it('attaches a block to another chapter without copying it', async () => {
+    const user = userEvent.setup();
+    const onSetBlockChapters = vi.fn();
+    withDnd(<ChapterWorkspace {...workspaceProps({ onSetBlockChapters })} />);
+    await user.click(screen.getByRole('checkbox', { name: 'Attach Harbor to Departure' }));
+    expect(onSetBlockChapters).toHaveBeenCalledWith('blk_setting', ['ch_a', 'ch_b']);
+  });
+
+  it('offers clone for setting, item, vehicle, tool, group, and dialogue blocks', () => {
+    const project = sampleProject();
+    project.chapters[0]!.block_ids = [
+      'blk_setting',
+      'blk_item',
+      'blk_vehicle',
+      'blk_tool',
+      'blk_group',
+      'blk_dialogue',
+    ];
+    project.blocks.blk_item = {
+      id: 'blk_item',
+      block_type: 'special_item',
+      title: 'Relic',
+      reaction: '',
+      significance: '',
+      what_it_does: '',
+      how_it_works: '',
+      environmental_effects: '',
+    };
+    project.blocks.blk_vehicle = {
+      id: 'blk_vehicle',
+      block_type: 'vehicle',
+      title: 'Skiff',
+      behaviors: [],
+      movement: '',
+      scale: '',
+      scope: '',
+      dimensions: '',
+      armaments: [],
+      cockpit_and_control_layout: '',
+      fuel_type: '',
+      speed: '',
+      travel_modes: [],
+    };
+    project.blocks.blk_tool = {
+      id: 'blk_tool',
+      block_type: 'tool',
+      title: 'Knife',
+      behaviors: [],
+      description: '',
+      properties: [],
+    };
+    project.blocks.blk_group = {
+      id: 'blk_group',
+      block_type: 'group',
+      title: 'Crew',
+      description: '',
+      adversaries: '',
+      character_ids: [],
+    };
+    project.blocks.blk_dialogue = {
+      id: 'blk_dialogue',
+      block_type: 'dialogue',
+      title: 'Argument',
+      lines: [],
+      template_source_id: null,
+    };
+    withDnd(<ChapterWorkspace {...workspaceProps({ project })} />);
+    for (const title of ['Harbor', 'Relic', 'Skiff', 'Knife', 'Crew', 'Argument']) {
+      expect(screen.getByLabelText(`Clone ${title} to chapter`)).toBeInTheDocument();
+    }
+    expect(screen.getAllByRole('option', { name: 'All other chapters' }).length).toBeGreaterThan(0);
   });
 
   it('deletes a block from the chapter panel', async () => {
@@ -313,6 +398,29 @@ describe('timeline and block editor', () => {
     expect(onPaintCoverage).toHaveBeenCalled();
     expect(onPaintCoverage.mock.calls[0]?.[0]).toBe('slot_1');
     expect(onPaintCoverage.mock.calls[0]?.[1]).toEqual(['ch_b']);
+  });
+
+  it('removes a subplot bar and keeps the row', async () => {
+    const user = userEvent.setup();
+    const onPaintCoverage = vi.fn();
+    render(
+      <Timeline
+        project={sampleProject()}
+        selectedChapterId="ch_a"
+        selectedSubplotId={null}
+        onSelectChapter={vi.fn()}
+        onSelectSubplot={vi.fn()}
+        onAddSlots={vi.fn()}
+        onRenameSlot={vi.fn()}
+        onPaintCoverage={onPaintCoverage}
+      />,
+    );
+    await user.click(
+      screen.getByRole('button', { name: 'Remove Debt block from Arrival to Departure' }),
+    );
+    expect(onPaintCoverage).toHaveBeenCalledWith('slot_0', []);
+    expect(screen.getByRole('button', { name: 'Open subplot row 1' })).toBeInTheDocument();
+    expect(screen.getByDisplayValue('Debt')).toBeInTheDocument();
   });
 
   it('moves a subplot bar across chapters in real time', () => {
@@ -576,6 +684,58 @@ describe('timeline and block editor', () => {
       expect.objectContaining({
         archetype: 'charming_scoundrel',
         archetype_delta: 'Loyalty to crew first',
+      }),
+    );
+  });
+
+  it('saves vehicle dimensions, armaments, cockpit, fuel, speed, and travel modes', async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn();
+    const project = sampleProject();
+    project.blocks.blk_vehicle = {
+      id: 'blk_vehicle',
+      block_type: 'vehicle',
+      title: 'Skiff',
+      behaviors: [],
+      movement: '',
+      scale: '',
+      scope: '',
+      dimensions: '',
+      armaments: [],
+      cockpit_and_control_layout: '',
+      fuel_type: '',
+      speed: '',
+      travel_modes: [],
+    };
+    render(
+      <BlockEditor
+        block={project.blocks.blk_vehicle}
+        project={project}
+        onSave={onSave}
+        onClose={vi.fn()}
+        onStartLink={vi.fn()}
+        onDelete={vi.fn()}
+        linkHint={null}
+      />,
+    );
+    await user.type(screen.getByLabelText('Dimensions'), '12 m × 4 m');
+    await user.type(screen.getByLabelText('Armaments (one per line)'), 'Harpoon\nLamp');
+    await user.type(
+      screen.getByLabelText('Cockpit and control layout'),
+      'Open bench, tiller aft',
+    );
+    await user.type(screen.getByLabelText('Fuel type'), 'Sail');
+    await user.type(screen.getByLabelText('Speed'), '8 knots');
+    await user.type(screen.getByLabelText('Travel modes (one per line)'), 'Sail\nRow');
+    await user.click(screen.getByRole('button', { name: 'Save block' }));
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({
+        dimensions: '12 m × 4 m',
+        armaments: ['Harpoon', 'Lamp'],
+        cockpit_and_control_layout: 'Open bench, tiller aft',
+        fuel_type: 'Sail',
+        speed: '8 knots',
+        travel_modes: ['Sail', 'Row'],
       }),
     );
   });
