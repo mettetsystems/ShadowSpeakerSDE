@@ -22,6 +22,7 @@ import {
   type Segment,
 } from '../timelineSegments';
 import { useCollapsiblePanel, WorkspaceCard } from './CollapsiblePanel';
+import { ChapterMembershipFields } from './ChapterWorkspace';
 
 const MAX_SLOTS = 100;
 
@@ -45,6 +46,7 @@ interface TimelineProps {
   onAddSlots: (count?: number) => void;
   onRenameSlot: (slotId: string, name: string) => void;
   onPaintCoverage: (slotId: string, chapterIds: string[]) => void;
+  onSetBlockChapters?: (blockId: string, chapterIds: string[]) => void;
   defaultOpen?: boolean;
 }
 
@@ -80,6 +82,7 @@ export function Timeline({
   onAddSlots,
   onRenameSlot,
   onPaintCoverage,
+  onSetBlockChapters,
   defaultOpen = true,
 }: TimelineProps) {
   const chapters = orderedChapters(project);
@@ -87,6 +90,13 @@ export function Timeline({
   const atCap = slots.length >= MAX_SLOTS;
   const chapterTemplate = `repeat(${Math.max(chapters.length, 1)}, minmax(7.5rem, 1fr))`;
   const { open, toggle } = useCollapsiblePanel(defaultOpen);
+  const selectedBlock = selectedBlockId ? project.blocks[selectedBlockId] : undefined;
+  const attachRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!selectedBlock || !onSetBlockChapters) return;
+    attachRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [selectedBlock?.id, onSetBlockChapters]);
 
   return (
     <WorkspaceCard
@@ -106,6 +116,15 @@ export function Timeline({
         {MAX_SLOTS} rows · drag bars to move · handles to scale · × removes a bar ·
         Alt-click to gap · ← → reorder chapters
       </Content>
+      {selectedBlock && onSetBlockChapters ? (
+        <div className="timeline-attach" ref={attachRef}>
+          <ChapterMembershipFields
+            block={selectedBlock}
+            chapters={chapters}
+            onSetChapters={onSetBlockChapters}
+          />
+        </div>
+      ) : null}
       {chapters.length === 0 ? (
         <Content component="p" className="muted">Add a chapter to begin the timeline.</Content>
       ) : (

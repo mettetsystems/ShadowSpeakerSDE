@@ -587,6 +587,28 @@ describe('timeline and block editor', () => {
     expect(clone.className).toContain('selected');
   });
 
+  it('shows chapter attachment on the timeline for the selected block', async () => {
+    const user = userEvent.setup();
+    const onSetBlockChapters = vi.fn();
+    render(
+      <Timeline
+        project={sampleProject()}
+        selectedChapterId="ch_a"
+        selectedSubplotId={null}
+        selectedBlockId="blk_setting"
+        onSelectChapter={vi.fn()}
+        onSelectSubplot={vi.fn()}
+        onSelectBlock={vi.fn()}
+        onAddSlots={vi.fn()}
+        onRenameSlot={vi.fn()}
+        onPaintCoverage={vi.fn()}
+        onSetBlockChapters={onSetBlockChapters}
+      />,
+    );
+    await user.click(screen.getByRole('checkbox', { name: 'Attach Harbor to Departure' }));
+    expect(onSetBlockChapters).toHaveBeenCalledWith('blk_setting', ['ch_a', 'ch_b']);
+  });
+
   it('saves dialogue script lines with speech mode and overheard', async () => {
     const user = userEvent.setup();
     const onSave = vi.fn();

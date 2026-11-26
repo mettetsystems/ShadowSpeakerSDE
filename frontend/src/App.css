@@ -167,6 +167,27 @@
   color: var(--pf-t--global--text--color--status--danger--default);
 }
 
+.timeline-attach {
+  padding: 0.55rem 0.7rem;
+  border: 1px solid var(--pf-t--global--border--color--default);
+  border-radius: 8px;
+  background: var(--pf-t--global--background--color--secondary--default);
+}
+
+.timeline-attach .multi-select {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1rem;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.timeline-attach legend {
+  flex-basis: 100%;
+  font-weight: 600;
+}
+
 .timeline-scroll {
   overflow: auto;
   max-height: min(28rem, 55vh);

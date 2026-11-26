@@ -622,6 +622,11 @@ export default function App() {
           onPaintCoverage={(slotId, chapterIds) =>
             void mutate((id) => api.paintTimelineSlot(id, slotId, chapterIds))
           }
+          onSetBlockChapters={(blockId, chapterIds) =>
+            void mutate((id) =>
+              api.setBlockChapters(id, { block_id: blockId, chapter_ids: chapterIds }),
+            )
+          }
         />
 
         <div className="main-grid">
