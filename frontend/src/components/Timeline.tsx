@@ -4,7 +4,7 @@ import {
   useState,
   type PointerEvent as ReactPointerEvent,
 } from 'react';
-import { Button, Content, Label, TextInput } from '@patternfly/react-core';
+import { Button, Content, Label, TextArea } from '@patternfly/react-core';
 import TimesIcon from '@patternfly/react-icons/dist/esm/icons/times-icon';
 import ArrowLeftIcon from '@patternfly/react-icons/dist/esm/icons/arrow-left-icon';
 import ArrowRightIcon from '@patternfly/react-icons/dist/esm/icons/arrow-right-icon';
@@ -22,11 +22,30 @@ import {
   type Segment,
 } from '../timelineSegments';
 import { useCollapsiblePanel, WorkspaceCard } from './CollapsiblePanel';
+import {
+  CHAPTER_LABEL_COLUMN_PX,
+  chapterColumnWidth,
+  chapterTrackMinWidth,
+} from '../timelineColumns';
 import { ChapterMembershipFields } from './ChapterWorkspace';
 
 const MAX_SLOTS = 100;
 
 /** Mid shade for non-setting chips; settings use their stable color_variant. */
+let measureContext: CanvasRenderingContext2D | null | undefined;
+
+function measureChapterText(sample: string): number {
+  if (measureContext === undefined) {
+    measureContext = null;
+    if (typeof document !== 'undefined') {
+      measureContext = document.createElement('canvas').getContext('2d');
+    }
+  }
+  if (!measureContext) return sample.length * 8;
+  measureContext.font = '600 14px "Red Hat Text", "RedHatText", sans-serif';
+  return measureContext.measureText(sample).width;
+}
+
 function timelineChipShade(block: StoryBlock): number {
   if (block.block_type === 'setting') {
     return settingShadeIndex(block.color_variant);
@@ -88,15 +107,37 @@ export function Timeline({
   const chapters = orderedChapters(project);
   const slots = project.timeline_slots ?? [];
   const atCap = slots.length >= MAX_SLOTS;
-  const chapterTemplate = `repeat(${Math.max(chapters.length, 1)}, minmax(7.5rem, 1fr))`;
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [scrollWidth, setScrollWidth] = useState(0);
   const { open, toggle } = useCollapsiblePanel(defaultOpen);
-  const selectedBlock = selectedBlockId ? project.blocks[selectedBlockId] : undefined;
-  const attachRef = useRef<HTMLDivElement>(null);
+  const columnWidths = chapters.map((chapter) =>
+    chapterColumnWidth(
+      chapter.title,
+      chapter.subtitle,
+      measureChapterText,
+      chapter.block_ids.flatMap((id) => {
+        const block = project.blocks[id];
+        return block?.block_type === 'setting' && block.title ? [block.title] : [];
+      }),
+    ),
+  );
+  const trackMinWidth = chapterTrackMinWidth(columnWidths);
+  const fitsOnScreen =
+    scrollWidth > 0 && trackMinWidth + CHAPTER_LABEL_COLUMN_PX + 16 <= scrollWidth;
+  const chapterTemplate = columnWidths
+    .map((width) => (fitsOnScreen ? `minmax(${width}px, 1fr)` : `${width}px`))
+    .join(' ');
 
   useEffect(() => {
-    if (!selectedBlock || !onSetBlockChapters) return;
-    attachRef.current?.scrollIntoView?.({ block: 'nearest' });
-  }, [selectedBlock?.id, onSetBlockChapters]);
+    const node = scrollRef.current;
+    if (!node || typeof ResizeObserver === 'undefined') return;
+    const update = () => setScrollWidth(node.clientWidth);
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [chapters.length]);
+  const selectedBlock = selectedBlockId ? project.blocks[selectedBlockId] : undefined;
 
   return (
     <WorkspaceCard
@@ -117,7 +158,7 @@ export function Timeline({
         Alt-click to gap · ← → reorder chapters
       </Content>
       {selectedBlock && onSetBlockChapters ? (
-        <div className="timeline-attach" ref={attachRef}>
+        <div className="timeline-attach">
           <ChapterMembershipFields
             block={selectedBlock}
             chapters={chapters}
@@ -128,8 +169,16 @@ export function Timeline({
       {chapters.length === 0 ? (
         <Content component="p" className="muted">Add a chapter to begin the timeline.</Content>
       ) : (
-          <div className="timeline-scroll">
-            <div className="timeline-gantt" style={{ ['--gantt-cols' as string]: chapterTemplate }}>
+          <div className="timeline-scroll" ref={scrollRef}>
+            <div
+              className="timeline-gantt"
+              style={{
+                ['--gantt-cols' as string]: chapterTemplate || 'minmax(7.5rem, 1fr)',
+                ['--gantt-track' as string]: fitsOnScreen
+                  ? 'minmax(0, 1fr)'
+                  : `${Math.max(trackMinWidth, 0)}px`,
+              }}
+            >
               <div className="timeline-corner" />
               <div className="gantt-chapters" role="row">
                 {chapters.map((chapter, index) => (
@@ -394,14 +443,15 @@ function SlotRow({
         <Label color="teal" isCompact>
           row {rowIndex}
         </Label>
-        <TextInput
+        <TextArea
           aria-label={`Subplot row ${rowIndex} name`}
           placeholder="Name subplot…"
           defaultValue={slot.name}
+          rows={1}
           key={`${slot.id}-${slot.name}`}
           onBlur={(event) => {
-            if (event?.target.value !== slot.name) {
-              onRename(event?.target.value ?? '');
+            if (event.target.value !== slot.name) {
+              onRename(event.target.value);
             }
           }}
           onClick={(event) => event.stopPropagation()}

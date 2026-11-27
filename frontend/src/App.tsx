@@ -8,7 +8,7 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from '@dnd-kit/core';
-import { useMemo, useState, type ComponentProps, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type ComponentProps, type FormEvent } from 'react';
 import {
   Alert,
   Button,
@@ -96,6 +96,12 @@ export default function App() {
     if (!project || !ui.selectedBlockId) return null;
     return project.blocks[ui.selectedBlockId] ?? null;
   }, [project, ui.selectedBlockId]);
+  const selectedBlockWindowRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!selectedBlock) return;
+    selectedBlockWindowRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [selectedBlock?.id]);
 
   const selectedSubplot = useMemo(() => {
     if (!project || !ui.selectedSubplotId) return null;
@@ -629,6 +635,64 @@ export default function App() {
           }
         />
 
+        {selectedBlock ? (
+          <div className="selected-block-window" ref={selectedBlockWindowRef}>
+            <BlockEditor
+              key={selectedBlock.id}
+              block={selectedBlock}
+              project={project}
+              linkHint={
+                ui.linkSourceBlockId
+                  ? ui.linkSourceBlockId === selectedBlock.id
+                    ? 'Select a different block to complete the link.'
+                    : 'Saving a link to the previously marked block…'
+                  : null
+              }
+              onClose={() =>
+                setUi((prev) => ({
+                  ...prev,
+                  selectedBlockId: null,
+                  linkSourceBlockId: null,
+                }))
+              }
+              onStartLink={() => {
+                setUi((prev) => ({ ...prev, linkSourceBlockId: selectedBlock.id }));
+              }}
+              activeChapterId={ui.selectedChapterId}
+              onSetChapters={(blockId, chapterIds) =>
+                void mutate((id) =>
+                  api.setBlockChapters(id, { block_id: blockId, chapter_ids: chapterIds }),
+                )
+              }
+              onSave={(patch) => {
+                void mutate((id) => api.patchBlock(id, selectedBlock.id, patch));
+              }}
+              onSaveAsTemplate={() => {
+                void mutate((id) => api.saveBlockAsTemplate(id, selectedBlock.id));
+              }}
+              onDelete={() =>
+                void mutate((id) => api.deleteBlock(id, selectedBlock.id))
+              }
+              onSetSettingSequence={(blockId, sequence) => {
+                const chapter =
+                  project.chapters.find(
+                    (item) =>
+                      item.id === ui.selectedChapterId && item.block_ids.includes(blockId),
+                  ) ?? findChapterForBlock(project, blockId);
+                if (!chapter) return;
+                const nextIds = reorderSettingSequence(
+                  chapter,
+                  project.blocks,
+                  blockId,
+                  sequence,
+                );
+                if (!nextIds || nextIds.join() === chapter.block_ids.join()) return;
+                void mutate((id) => api.reorderBlocks(id, chapter.id, nextIds));
+              }}
+            />
+          </div>
+        ) : null}
+
         <div className="main-grid">
           <ChapterWorkspace
             project={project}
@@ -723,62 +787,6 @@ export default function App() {
               );
             }}
           />
-
-          {selectedBlock ? (
-            <BlockEditor
-              key={selectedBlock.id}
-              block={selectedBlock}
-              project={project}
-              linkHint={
-                ui.linkSourceBlockId
-                  ? ui.linkSourceBlockId === selectedBlock.id
-                    ? 'Select a different block to complete the link.'
-                    : 'Saving a link to the previously marked block…'
-                  : null
-              }
-              onClose={() =>
-                setUi((prev) => ({
-                  ...prev,
-                  selectedBlockId: null,
-                  linkSourceBlockId: null,
-                }))
-              }
-              onStartLink={() => {
-                setUi((prev) => ({ ...prev, linkSourceBlockId: selectedBlock.id }));
-              }}
-              activeChapterId={ui.selectedChapterId}
-              onSetChapters={(blockId, chapterIds) =>
-                void mutate((id) =>
-                  api.setBlockChapters(id, { block_id: blockId, chapter_ids: chapterIds }),
-                )
-              }
-              onSave={(patch) => {
-                void mutate((id) => api.patchBlock(id, selectedBlock.id, patch));
-              }}
-              onSaveAsTemplate={() => {
-                void mutate((id) => api.saveBlockAsTemplate(id, selectedBlock.id));
-              }}
-              onDelete={() =>
-                void mutate((id) => api.deleteBlock(id, selectedBlock.id))
-              }
-              onSetSettingSequence={(blockId, sequence) => {
-                const chapter =
-                  project.chapters.find(
-                    (item) =>
-                      item.id === ui.selectedChapterId && item.block_ids.includes(blockId),
-                  ) ?? findChapterForBlock(project, blockId);
-                if (!chapter) return;
-                const nextIds = reorderSettingSequence(
-                  chapter,
-                  project.blocks,
-                  blockId,
-                  sequence,
-                );
-                if (!nextIds || nextIds.join() === chapter.block_ids.join()) return;
-                void mutate((id) => api.reorderBlocks(id, chapter.id, nextIds));
-              }}
-            />
-          ) : null}
 
           {selectedSubplot ? (
             <SubplotPanel
