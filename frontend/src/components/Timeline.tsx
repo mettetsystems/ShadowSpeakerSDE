@@ -185,6 +185,7 @@ export function Timeline({
                   <div
                     key={chapter.id}
                     className={`timeline-chapter-cell${selectedChapterId === chapter.id ? ' selected' : ''}`}
+                    aria-selected={selectedChapterId === chapter.id}
                   >
                     <div className="timeline-chapter-reorder">
                       <Button
@@ -471,12 +472,13 @@ function SlotRow({
         onPointerUp={endDrag}
         onPointerCancel={endDrag}
       >
-        {chapters.map((chapter) => (
+        {chapters.map((chapter, index) => (
           <div
             key={chapter.id}
             className={`gantt-lane${selectedChapterId === chapter.id ? ' selected' : ''}${
               display.has(chapter.id) ? ' covered' : ''
             }`}
+            style={{ gridColumn: index + 1 }}
             aria-hidden="true"
           />
         ))}

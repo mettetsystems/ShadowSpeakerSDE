@@ -192,13 +192,12 @@ describe('chapter and timeline rendering', () => {
     expect(screen.queryByLabelText('Continuity summary')).not.toBeInTheDocument();
   });
 
-  it('renders chapters in order and shows cross-chapter links', () => {
+  it('shows only the timeline chapter and its cross-chapter links', () => {
     const onMoveChapter = vi.fn();
     withDnd(<ChapterWorkspace {...workspaceProps({ onMoveChapter })} />);
 
-    const titleInputs = screen.getAllByLabelText('Title');
-    expect(titleInputs[0]).toHaveValue('Arrival');
-    expect(titleInputs[1]).toHaveValue('Departure');
+    expect(screen.getByLabelText('Title')).toHaveValue('Arrival');
+    expect(screen.queryByDisplayValue('Departure')).not.toBeInTheDocument();
     expect(screen.getByText(/Linked to Mara/)).toBeInTheDocument();
   });
 
@@ -539,6 +538,37 @@ describe('timeline and block editor', () => {
         character_ids: ['blk_character'],
       }),
     );
+    expect(onSave.mock.calls[0]?.[0]).not.toHaveProperty('current_micro_setting');
+  });
+
+  it('saves the current micro-setting on the selected chapter only', async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn();
+    const project = sampleProject();
+    project.chapters[0]!.current_micro_settings = { blk_setting: 'the pier' };
+    render(
+      <BlockEditor
+        block={project.blocks.blk_setting!}
+        project={project}
+        activeChapterId="ch_a"
+        onSave={onSave}
+        onClose={vi.fn()}
+        onStartLink={vi.fn()}
+        onDelete={vi.fn()}
+        linkHint={null}
+      />,
+    );
+    const field = screen.getByLabelText('Current micro-setting');
+    expect(field).toHaveValue('the pier');
+    await user.clear(field);
+    await user.type(field, 'the gate');
+    await user.click(screen.getByRole('button', { name: 'Save block' }));
+    expect(onSave).toHaveBeenCalledWith(
+      expect.objectContaining({
+        current_chapter_micro_setting: { chapter_id: 'ch_a', value: 'the gate' },
+      }),
+    );
+    expect(onSave.mock.calls[0]?.[0]).not.toHaveProperty('current_micro_setting');
   });
 
   it('keeps cloned setting shade on the timeline chip', () => {

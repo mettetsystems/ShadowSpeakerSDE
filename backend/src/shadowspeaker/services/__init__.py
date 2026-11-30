@@ -27,6 +27,7 @@ from shadowspeaker.domain.mutations import (
     associate_subplot_chapters,
     clone_block,
     set_block_chapters,
+    set_setting_current_micro,
     create_block_link,
     create_project,
     delete_block,
@@ -171,6 +172,14 @@ class ProjectService:
                 value if isinstance(value, WritingTexture) else WritingTexture.model_validate(value)
             )
         updated = update_chapter(project, chapter_id, **kwargs)
+        micro = payload.get("current_micro_setting")
+        if micro is not None:
+            updated = set_setting_current_micro(
+                updated,
+                chapter_id,
+                str(micro["block_id"]),
+                str(micro.get("value") or ""),
+            )
         return await self._repo.save(updated)
 
     async def delete_chapter(self, project_id: str, chapter_id: str) -> StoryProject:
@@ -267,7 +276,17 @@ class ProjectService:
         self, project_id: str, block_id: str, payload: dict[str, Any]
     ) -> StoryProject:
         project = await self.get_project(project_id)
+        micro = payload.pop("current_chapter_micro_setting", None)
         updated = update_block(project, block_id, payload)
+        if micro is not None:
+            # Same write as the shared setting fields, so a block save cannot
+            # persist those fields and drop this chapter-only value.
+            updated = set_setting_current_micro(
+                updated,
+                str(micro["chapter_id"]),
+                block_id,
+                str(micro.get("value") or ""),
+            )
         return await self._repo.save(updated)
 
     async def save_block_as_template(

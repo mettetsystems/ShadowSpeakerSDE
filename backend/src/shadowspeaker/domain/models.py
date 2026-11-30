@@ -124,6 +124,9 @@ class Chapter(BaseModel):
     suspense_mechanisms: list[SuspenseMechanism] = Field(default_factory=list)
     suspense_custom: list[str] = Field(default_factory=list)
     writing_texture: WritingTexture = Field(default_factory=WritingTexture)
+    # Setting block id -> current micro-setting for this chapter only.
+    # Attaching the same setting elsewhere does not copy this value.
+    current_micro_settings: dict[str, str] = Field(default_factory=dict)
 
 
 class Plot(BaseModel):

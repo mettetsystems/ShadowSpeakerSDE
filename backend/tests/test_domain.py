@@ -41,6 +41,7 @@ from shadowspeaker.domain.mutations import (
     associate_subplot_chapters,
     clone_block,
     set_block_chapters,
+    set_setting_current_micro,
     create_block_link,
     create_project,
     delete_block,
@@ -964,6 +965,45 @@ def test_clone_dialogue_keeps_only_speaking_characters() -> None:
         cloned_jonah.id,
         cloned_mara.id,
     ]
+
+
+def test_current_micro_setting_stays_on_one_chapter() -> None:
+    project = create_project("Micro")
+    project = add_chapter(project, title="Arrival")
+    project = add_chapter(project, title="Departure")
+    arrival, departure = project.chapters
+    project = add_block_from_template(project, chapter_id=arrival.id, block_type="setting")
+    setting_id = project.chapters[0].block_ids[-1]
+    project = update_block(project, setting_id, {"title": "Harbor", "description": "wet"})
+    project = set_setting_current_micro(project, arrival.id, setting_id, "the pier at dusk")
+
+    project = set_block_chapters(project, setting_id, [arrival.id, departure.id])
+    arrival = next(chapter for chapter in project.chapters if chapter.id == arrival.id)
+    departure = next(chapter for chapter in project.chapters if chapter.id == departure.id)
+    assert arrival.current_micro_settings[setting_id] == "the pier at dusk"
+    assert setting_id not in departure.current_micro_settings
+    assert project.blocks[setting_id].description == "wet"
+
+    project = set_setting_current_micro(project, departure.id, setting_id, "the gate")
+    departure = next(chapter for chapter in project.chapters if chapter.id == departure.id)
+    arrival = next(chapter for chapter in project.chapters if chapter.id == arrival.id)
+    assert departure.current_micro_settings[setting_id] == "the gate"
+    assert arrival.current_micro_settings[setting_id] == "the pier at dusk"
+
+    project = move_block(
+        project,
+        block_id=setting_id,
+        source_chapter_id=arrival.id,
+        target_chapter_id=departure.id,
+    )
+    arrival = next(chapter for chapter in project.chapters if chapter.id == arrival.id)
+    departure = next(chapter for chapter in project.chapters if chapter.id == departure.id)
+    assert setting_id not in arrival.current_micro_settings
+    assert departure.current_micro_settings[setting_id] == "the gate"
+
+    project = set_setting_current_micro(project, departure.id, setting_id, "  ")
+    departure = next(chapter for chapter in project.chapters if chapter.id == departure.id)
+    assert setting_id not in departure.current_micro_settings
 
 
 def test_attach_block_shares_state_and_referenced_characters() -> None:

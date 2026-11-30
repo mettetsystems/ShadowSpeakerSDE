@@ -267,6 +267,38 @@ def update_chapter(
     return updated
 
 
+def _drop_current_micro_setting(chapter: Chapter, block_id: str) -> None:
+    if block_id not in chapter.current_micro_settings:
+        return
+    chapter.current_micro_settings = {
+        key: value
+        for key, value in chapter.current_micro_settings.items()
+        if key != block_id
+    }
+
+
+def set_setting_current_micro(
+    project: StoryProject,
+    chapter_id: str,
+    block_id: str,
+    value: str,
+) -> StoryProject:
+    """Store the setting's current micro-setting on this chapter only."""
+    updated = project.model_copy(deep=True)
+    chapter = _require_chapter(updated, chapter_id)
+    block = updated.blocks.get(block_id)
+    if block is None or block.block_type != "setting":
+        raise NotFoundError(f"Setting not found: {block_id}")
+    if block_id not in chapter.block_ids:
+        raise ValidationConflictError("Setting is not in this chapter")
+    text = value.strip()
+    if text:
+        chapter.current_micro_settings = {**chapter.current_micro_settings, block_id: text}
+    else:
+        _drop_current_micro_setting(chapter, block_id)
+    return updated
+
+
 def delete_chapter(project: StoryProject, chapter_id: str) -> StoryProject:
     updated = project.model_copy(deep=True)
     chapter = _require_chapter(updated, chapter_id)
@@ -586,6 +618,7 @@ def delete_block(project: StoryProject, block_id: str) -> StoryProject:
     del updated.blocks[block_id]
     for chapter in updated.chapters:
         chapter.block_ids = [b for b in chapter.block_ids if b != block_id]
+        _drop_current_micro_setting(chapter, block_id)
     updated.block_links = [
         link
         for link in updated.block_links
@@ -618,6 +651,8 @@ def move_block(
             raise ValidationConflictError(f"Block is not assigned to any chapter: {block_id}")
 
     source.block_ids = [b for b in source.block_ids if b != block_id]
+    if source.id != target.id:
+        _drop_current_micro_setting(source, block_id)
     insert_at = len(target.block_ids) if target_index is None else target_index
     insert_at = max(0, min(insert_at, len(target.block_ids)))
     # Avoid duplicate if moving within same chapter after removal.
@@ -711,6 +746,8 @@ def set_block_chapters(
 
     for chapter in updated.chapters:
         if chapter.id not in desired_ids:
+            if block_id in chapter.block_ids:
+                _drop_current_micro_setting(chapter, block_id)
             chapter.block_ids = [bid for bid in chapter.block_ids if bid != block_id]
 
     for chapter_id in desired:

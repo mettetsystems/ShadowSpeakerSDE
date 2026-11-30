@@ -664,9 +664,7 @@ export default function App() {
                   api.setBlockChapters(id, { block_id: blockId, chapter_ids: chapterIds }),
                 )
               }
-              onSave={(patch) => {
-                void mutate((id) => api.patchBlock(id, selectedBlock.id, patch));
-              }}
+              onSave={(patch) => mutate((id) => api.patchBlock(id, selectedBlock.id, patch))}
               onSaveAsTemplate={() => {
                 void mutate((id) => api.saveBlockAsTemplate(id, selectedBlock.id));
               }}

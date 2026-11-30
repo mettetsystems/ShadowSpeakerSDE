@@ -39,7 +39,7 @@ import { AreaField, CheckField, RadioChoice, SelectField, TextField } from './pf
 interface BlockEditorProps {
   block: StoryBlock;
   project: StoryProject;
-  onSave: (patch: Record<string, unknown>) => void;
+  onSave: (patch: Record<string, unknown>) => void | Promise<unknown>;
   onClose: () => void;
   onStartLink: () => void;
   onDelete: () => void;
@@ -77,6 +77,10 @@ export function BlockEditor({
   blockRef.current = block;
   const onSaveRef = useRef(onSave);
   onSaveRef.current = onSave;
+  const projectRef = useRef(project);
+  projectRef.current = project;
+  const activeChapterIdRef = useRef(activeChapterId);
+  activeChapterIdRef.current = activeChapterId;
   const dialogueLinesRef = useRef<DialogueLine[]>(
     block.block_type === 'dialogue' ? ensureDialogueLines(block.lines) : [],
   );
@@ -84,13 +88,29 @@ export function BlockEditor({
   const { markDirty, flushIfDirty } = usePanelAutosave(() => {
     const form = formRef.current;
     if (!form) return;
-    const current = blockRef.current;
-    const patch = buildPatch(current, new FormData(form), {
+    persistBlock(blockRef.current, new FormData(form));
+  });
+
+  function persistBlock(current: StoryBlock, form: FormData) {
+    const patch = buildPatch(current, form, {
       dialogueLines:
         current.block_type === 'dialogue' ? dialogueLinesRef.current : undefined,
     });
+    if (current.block_type === 'setting' && form.has('current_micro_setting')) {
+      const chapter = chapterForBlock(
+        projectRef.current,
+        current.id,
+        activeChapterIdRef.current,
+      );
+      if (chapter) {
+        patch.current_chapter_micro_setting = {
+          chapter_id: chapter.id,
+          value: String(form.get('current_micro_setting') ?? ''),
+        };
+      }
+    }
     onSaveRef.current(patch);
-  });
+  }
 
   function handleDialogueLinesChange(lines: DialogueLine[]) {
     dialogueLinesRef.current = lines;
@@ -99,12 +119,7 @@ export function BlockEditor({
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    const patch = buildPatch(block, form, {
-      dialogueLines:
-        block.block_type === 'dialogue' ? dialogueLinesRef.current : undefined,
-    });
-    onSave(patch);
+    persistBlock(block, new FormData(event.currentTarget));
   }
 
   function handleClose() {
@@ -497,6 +512,21 @@ function renderTypedFields(
             defaultValue={block.micro_settings.join('\n')}
             rows={3}
           />
+          {chapter ? (
+            <TextField
+              label="Current micro-setting"
+              name="current_micro_setting"
+              defaultValue={chapter.current_micro_settings?.[block.id] ?? ''}
+              key={`current-micro-${block.id}-${chapter.id}`}
+              aria-label="Current micro-setting"
+              placeholder="This chapter only"
+            />
+          ) : null}
+          {chapter ? (
+            <p className="muted">
+              Defined for {chapter.title} only. Other chapters that share this setting keep their own value.
+            </p>
+          ) : null}
           <AreaField
             label="Juxtaposition (optional)"
             name="juxtaposition"

@@ -105,7 +105,9 @@ export interface Chapter {
   syntactic_pacing_notes: string;
   suspense_mechanisms: SuspenseMechanism[];
   suspense_custom: string[];
-  writing_texture: WritingTexture;
+    writing_texture: WritingTexture;
+  /** Setting block id to the micro-setting that applies only in this chapter. */
+  current_micro_settings?: Record<string, string>;
 }
 
 export interface Plot {

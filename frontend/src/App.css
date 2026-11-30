@@ -44,18 +44,17 @@
 }
 
 .chapter-columns {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(18rem, 20rem);
-  gap: var(--pf-t--global--spacer--md);
-  overflow-x: auto;
-  padding-bottom: 0.35rem;
+  display: block;
+  min-width: 0;
+}
+
+.chapter-column {
+  width: 100%;
+  max-width: 100%;
 }
 
 .chapter-column.selected,
 .block-card.selected,
-.timeline-chapter.selected,
-.gantt-lane.selected,
 .slot-label.selected {
   outline: 2px solid var(--pf-t--global--border--color--brand--default);
   outline-offset: 1px;
@@ -221,6 +220,18 @@
   align-content: start;
   min-width: 0;
   overflow: hidden;
+  border-radius: 8px;
+}
+
+.timeline-chapter-cell.selected {
+  background: color-mix(
+    in srgb,
+    var(--pf-t--global--color--brand--default) 16%,
+    var(--pf-t--global--background--color--primary--default)
+  );
+  box-shadow:
+    inset 3px 0 0 var(--pf-t--global--border--color--brand--default),
+    inset -3px 0 0 var(--pf-t--global--border--color--brand--default);
 }
 
 .timeline-chapter-reorder {
@@ -271,16 +282,19 @@
 }
 
 .timeline .timeline-block-chip.pf-v6-c-button {
-  --chip-hue: 150;
   width: auto;
   max-width: 100%;
   height: auto;
   min-width: 0;
   padding: 0.15rem 0.35rem;
   border-radius: 6px;
+  white-space: nowrap;
+}
+
+.timeline-block-chip {
+  --chip-hue: 150;
   background: hsl(var(--chip-hue) 38% 86%);
   color: var(--pf-t--global--text--color--regular);
-  white-space: nowrap;
 }
 
 .timeline-block-chip .pf-v6-c-button__text {
@@ -297,23 +311,23 @@
   white-space: normal;
 }
 
-.timeline-block-chip[data-block-type='setting'] { --chip-hue: 158; }
-.timeline-block-chip[data-block-type='character'] { --chip-hue: 212; }
-.timeline-block-chip[data-block-type='group'] { --chip-hue: 268; }
-.timeline-block-chip[data-block-type='dialogue'] { --chip-hue: 28; }
-.timeline-block-chip[data-block-type='special_item'] { --chip-hue: 45; }
-.timeline-block-chip[data-block-type='vehicle'] { --chip-hue: 190; }
-.timeline-block-chip[data-block-type='tool'] { --chip-hue: 85; }
-.timeline-block-chip[data-block-type='prose_builder'] { --chip-hue: 330; }
+.timeline .timeline-block-chip.pf-v6-c-button[data-block-type='setting'] { --chip-hue: 158; }
+.timeline .timeline-block-chip.pf-v6-c-button[data-block-type='character'] { --chip-hue: 212; }
+.timeline .timeline-block-chip.pf-v6-c-button[data-block-type='group'] { --chip-hue: 268; }
+.timeline .timeline-block-chip.pf-v6-c-button[data-block-type='dialogue'] { --chip-hue: 28; }
+.timeline .timeline-block-chip.pf-v6-c-button[data-block-type='special_item'] { --chip-hue: 45; }
+.timeline .timeline-block-chip.pf-v6-c-button[data-block-type='vehicle'] { --chip-hue: 190; }
+.timeline .timeline-block-chip.pf-v6-c-button[data-block-type='tool'] { --chip-hue: 85; }
+.timeline .timeline-block-chip.pf-v6-c-button[data-block-type='prose_builder'] { --chip-hue: 330; }
 
-.timeline-block-chip[data-shade='0'] { background: hsl(var(--chip-hue) 42% 90%); }
-.timeline-block-chip[data-shade='1'] { background: hsl(var(--chip-hue) 40% 82%); }
-.timeline-block-chip[data-shade='2'] { background: hsl(var(--chip-hue) 38% 72%); }
-.timeline-block-chip[data-shade='3'] { background: hsl(var(--chip-hue) 36% 62%); }
-.timeline-block-chip[data-shade='4'] { background: hsl(var(--chip-hue) 34% 52%); color: var(--pf-t--global--text--color--inverse); }
-.timeline-block-chip[data-shade='5'] { background: hsl(var(--chip-hue) 36% 42%); color: var(--pf-t--global--text--color--inverse); }
-.timeline-block-chip[data-shade='6'] { background: hsl(var(--chip-hue) 38% 34%); color: var(--pf-t--global--text--color--inverse); }
-.timeline-block-chip[data-shade='7'] { background: hsl(var(--chip-hue) 40% 26%); color: var(--pf-t--global--text--color--inverse); }
+.timeline .timeline-block-chip.pf-v6-c-button[data-shade='0'] { background: hsl(var(--chip-hue) 42% 90%); }
+.timeline .timeline-block-chip.pf-v6-c-button[data-shade='1'] { background: hsl(var(--chip-hue) 40% 82%); }
+.timeline .timeline-block-chip.pf-v6-c-button[data-shade='2'] { background: hsl(var(--chip-hue) 38% 72%); }
+.timeline .timeline-block-chip.pf-v6-c-button[data-shade='3'] { background: hsl(var(--chip-hue) 36% 62%); }
+.timeline .timeline-block-chip.pf-v6-c-button[data-shade='4'] { background: hsl(var(--chip-hue) 34% 52%); color: var(--pf-t--global--text--color--inverse); }
+.timeline .timeline-block-chip.pf-v6-c-button[data-shade='5'] { background: hsl(var(--chip-hue) 36% 42%); color: var(--pf-t--global--text--color--inverse); }
+.timeline .timeline-block-chip.pf-v6-c-button[data-shade='6'] { background: hsl(var(--chip-hue) 38% 34%); color: var(--pf-t--global--text--color--inverse); }
+.timeline .timeline-block-chip.pf-v6-c-button[data-shade='7'] { background: hsl(var(--chip-hue) 40% 26%); color: var(--pf-t--global--text--color--inverse); }
 
 .timeline-block-chip.selected {
   outline: 2px solid var(--pf-t--global--border--color--brand--default);
@@ -382,15 +396,48 @@
 }
 
 .gantt-lane {
+  position: relative;
   grid-row: 1;
   min-height: 2.85rem;
   border-radius: 8px;
   border: 1px dashed var(--pf-t--global--border--color--default);
 }
 
+.gantt-lane.selected {
+  border-style: solid;
+  border-color: var(--pf-t--global--border--color--brand--default);
+  background: color-mix(in srgb, var(--pf-t--global--color--brand--default) 16%, transparent);
+  box-shadow:
+    inset 3px 0 0 var(--pf-t--global--border--color--brand--default),
+    inset -3px 0 0 var(--pf-t--global--border--color--brand--default);
+}
+
+.gantt-lane.selected::before {
+  content: "";
+  position: absolute;
+  z-index: 0;
+  left: -1px;
+  right: -1px;
+  top: -0.55rem;
+  height: 0.55rem;
+  background: color-mix(in srgb, var(--pf-t--global--color--brand--default) 16%, transparent);
+  box-shadow:
+    inset 3px 0 0 var(--pf-t--global--border--color--brand--default),
+    inset -3px 0 0 var(--pf-t--global--border--color--brand--default);
+  pointer-events: none;
+}
+
 .gantt-lane.covered {
   background: var(--pf-t--global--background--color--highlight--default);
   border-style: solid;
+}
+
+.gantt-lane.selected.covered {
+  background: color-mix(
+    in srgb,
+    var(--pf-t--global--color--brand--default) 24%,
+    var(--pf-t--global--background--color--highlight--default)
+  );
 }
 
 .gantt-bar,

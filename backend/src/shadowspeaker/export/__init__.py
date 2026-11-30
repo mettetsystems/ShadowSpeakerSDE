@@ -119,6 +119,7 @@ def export_story_markdown(project: StoryProject) -> str:
                 title = block.title or label
                 lines.append(f"##### {label}: {title}")
                 _append_block_fields(lines, block, project)
+                _append_current_micro_setting(lines, chapter, block)
                 related = [
                     link
                     for link in project.block_links
@@ -338,6 +339,7 @@ def export_agent_writing_pack(project: StoryProject) -> str:
                     title = local_block.title or label
                     lines.append(f"##### {label}: {title}")
                     _append_block_fields(lines, local_block, project)
+                    _append_current_micro_setting(lines, chapter, local_block)
                     lines.append("")
 
             lines.append("#### Prior Continuity")
@@ -446,6 +448,14 @@ def _append_writing_texture(
         return
     for field, value in assigned:
         lines.append(f"- {_WRITING_TEXTURE_LABELS[field]}: `{value}`")
+
+
+def _append_current_micro_setting(lines: list[str], chapter: Chapter, block: Block) -> None:
+    if block.block_type != "setting":
+        return
+    text = (chapter.current_micro_settings.get(block.id) or "").strip()
+    if text:
+        lines.append(f"- Current micro-setting: {text}")
 
 
 def _append_block_fields(

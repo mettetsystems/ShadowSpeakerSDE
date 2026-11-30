@@ -47,6 +47,18 @@ class CreateChapterRequest(BaseModel):
     point_of_view_override: NarrativePointOfView | None = None
 
 
+class CurrentMicroSettingUpdate(BaseModel):
+    block_id: str = Field(min_length=1)
+    value: str = ""
+
+
+class ChapterMicroSettingUpdate(BaseModel):
+    """Chapter-local current micro-setting saved with the shared setting block."""
+
+    chapter_id: str = Field(min_length=1)
+    value: str = ""
+
+
 class PatchChapterRequest(BaseModel):
     title: str | None = Field(default=None, min_length=1)
     subtitle: str | None = None
@@ -62,6 +74,7 @@ class PatchChapterRequest(BaseModel):
     suspense_mechanisms: list[SuspenseMechanism] | None = None
     suspense_custom: list[str] | None = None
     writing_texture: WritingTexture | None = None
+    current_micro_setting: CurrentMicroSettingUpdate | None = None
 
 
 class ReorderChaptersRequest(BaseModel):
@@ -120,6 +133,7 @@ class PatchBlockRequest(BaseModel):
     model_config = {"extra": "allow"}
 
     title: str | None = None
+    current_chapter_micro_setting: ChapterMicroSettingUpdate | None = None
 
 
 class SaveBlockTemplateRequest(BaseModel):

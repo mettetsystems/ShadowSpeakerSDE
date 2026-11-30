@@ -298,6 +298,69 @@ def test_patch_setting_title_and_characters(client: TestClient) -> None:
     assert setting["color_variant"] == 0
 
 
+def test_setting_current_micro_saves_with_the_block(client: TestClient) -> None:
+    project = client.post("/projects", json={"name": "Micros"}).json()["project"]
+    project_id = project["id"]
+    project = client.post(
+        f"/projects/{project_id}/chapters", json={"title": "Arrival"}
+    ).json()["project"]
+    arrival = project["chapters"][0]["id"]
+    project = client.post(
+        f"/projects/{project_id}/chapters", json={"title": "Departure"}
+    ).json()["project"]
+    departure = project["chapters"][1]["id"]
+    project = client.post(
+        f"/projects/{project_id}/chapters/{arrival}/blocks",
+        json={"block_type": "setting"},
+    ).json()["project"]
+    setting_id = next(
+        bid
+        for bid in project["chapters"][0]["block_ids"]
+        if project["blocks"][bid]["block_type"] == "setting"
+    )
+    attached = client.post(
+        f"/projects/{project_id}/blocks/chapters",
+        json={"block_id": setting_id, "chapter_ids": [arrival, departure]},
+    )
+    assert attached.status_code == 200, attached.text
+
+    patched = client.patch(
+        f"/projects/{project_id}/blocks/{setting_id}",
+        json={
+            "title": "Harbor",
+            "description": "Shared across both chapters",
+            "current_chapter_micro_setting": {
+                "chapter_id": arrival,
+                "value": "the gate",
+            },
+        },
+    )
+    assert patched.status_code == 200, patched.text
+    saved = patched.json()["project"]
+    assert saved["blocks"][setting_id]["description"] == "Shared across both chapters"
+    assert "current_chapter_micro_setting" not in saved["blocks"][setting_id]
+    by_id = {chapter["id"]: chapter for chapter in saved["chapters"]}
+    assert by_id[arrival]["current_micro_settings"] == {setting_id: "the gate"}
+    assert by_id[departure]["current_micro_settings"] == {}
+
+    renamed = client.patch(
+        f"/projects/{project_id}/blocks/{setting_id}",
+        json={"title": "Harbor night"},
+    )
+    assert renamed.status_code == 200, renamed.text
+    kept = {chapter["id"]: chapter for chapter in renamed.json()["project"]["chapters"]}
+    assert kept[arrival]["current_micro_settings"] == {setting_id: "the gate"}
+
+    cleared = client.patch(
+        f"/projects/{project_id}/blocks/{setting_id}",
+        json={"current_chapter_micro_setting": {"chapter_id": arrival, "value": "  "}},
+    )
+    assert cleared.status_code == 200, cleared.text
+    empty = {chapter["id"]: chapter for chapter in cleared.json()["project"]["chapters"]}
+    assert empty[arrival]["current_micro_settings"] == {}
+    assert empty[departure]["current_micro_settings"] == {}
+
+
 def test_clone_and_timeline_slot_api(client: TestClient) -> None:
     project = client.post("/projects", json={"name": "Slots"}).json()["project"]
     project_id = project["id"]

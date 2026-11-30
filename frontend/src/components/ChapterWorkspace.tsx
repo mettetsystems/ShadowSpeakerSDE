@@ -129,6 +129,9 @@ export function ChapterWorkspace({
   defaultOpen = false,
 }: ChapterWorkspaceProps) {
   const chapters = orderedChapters(project);
+  const selected =
+    chapters.find((chapter) => chapter.id === selectedChapterId) ?? null;
+  const selectedIndex = selected ? chapters.indexOf(selected) : -1;
   const { open, toggle } = useCollapsiblePanel(defaultOpen);
 
   return (
@@ -141,34 +144,34 @@ export function ChapterWorkspace({
     >
       {chapters.length === 0 ? (
         <EmptyCopy>Create a chapter to place story blocks.</EmptyCopy>
+      ) : selected == null ? (
+        <EmptyCopy>Select a chapter on the timeline to edit it here.</EmptyCopy>
       ) : (
         <div className="chapter-columns">
-            {chapters.map((chapter, index) => (
-              <ChapterColumn
-                key={chapter.id}
-                chapter={chapter}
-                index={index}
-                total={chapters.length}
-                blocks={chapter.block_ids
-                  .map((id) => project.blocks[id])
-                  .filter((block): block is StoryBlock => Boolean(block))}
-                links={project.block_links}
-                allBlocks={project.blocks}
-                selected={selectedChapterId === chapter.id}
-                selectedBlockId={selectedBlockId}
-                chapters={chapters}
-                onSelectChapter={onSelectChapter}
-                onSelectBlock={onSelectBlock}
-                onMoveChapter={onMoveChapter}
-                onUpdateChapter={onUpdateChapter}
-                onDeleteChapter={onDeleteChapter}
-                onMoveBlock={onMoveBlock}
-                onCloneBlock={onCloneBlock}
-                onSetBlockChapters={onSetBlockChapters}
-                onDeleteBlock={onDeleteBlock}
-                onSetSettingSequence={onSetSettingSequence}
-              />
-            ))}
+          <ChapterColumn
+            key={selected.id}
+            chapter={selected}
+            index={selectedIndex}
+            total={chapters.length}
+            blocks={selected.block_ids
+              .map((id) => project.blocks[id])
+              .filter((block): block is StoryBlock => Boolean(block))}
+            links={project.block_links}
+            allBlocks={project.blocks}
+            selected
+            selectedBlockId={selectedBlockId}
+            chapters={chapters}
+            onSelectChapter={onSelectChapter}
+            onSelectBlock={onSelectBlock}
+            onMoveChapter={onMoveChapter}
+            onUpdateChapter={onUpdateChapter}
+            onDeleteChapter={onDeleteChapter}
+            onMoveBlock={onMoveBlock}
+            onCloneBlock={onCloneBlock}
+            onSetBlockChapters={onSetBlockChapters}
+            onDeleteBlock={onDeleteBlock}
+            onSetSettingSequence={onSetSettingSequence}
+          />
         </div>
       )}
     </WorkspaceCard>
