@@ -432,6 +432,11 @@ def update_subplot(
     macguffin: str | None = None,
     plot_twist: str | None = None,
     deus_ex_machina: str | None = None,
+    character_ids: list[str] | None = None,
+    setup: str | None = None,
+    rising_tension: str | None = None,
+    turning_point: str | None = None,
+    resolution: str | None = None,
 ) -> StoryProject:
     updated = project.model_copy(deep=True)
     subplot = _require_subplot(updated, subplot_id)
@@ -466,6 +471,23 @@ def update_subplot(
         subplot.plot_twist = plot_twist
     if deus_ex_machina is not None:
         subplot.deus_ex_machina = deus_ex_machina
+    if character_ids is not None:
+        unique = list(dict.fromkeys(character_ids))
+        for character_id in unique:
+            block = updated.blocks.get(character_id)
+            if block is None or block.block_type != "character":
+                raise ValidationConflictError(
+                    f"Subplot character not found: {character_id}"
+                )
+        subplot.character_ids = unique
+    if setup is not None:
+        subplot.setup = setup
+    if rising_tension is not None:
+        subplot.rising_tension = rising_tension
+    if turning_point is not None:
+        subplot.turning_point = turning_point
+    if resolution is not None:
+        subplot.resolution = resolution
     return updated
 
 

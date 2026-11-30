@@ -102,7 +102,8 @@
   top: var(--pf-t--global--spacer--sm);
 }
 
-.selected-block-window {
+.selected-block-window,
+.selected-subplot-window {
   scroll-margin-top: var(--pf-t--global--spacer--sm);
 }
 

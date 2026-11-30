@@ -118,6 +118,11 @@ class PatchSubplotRequest(BaseModel):
     macguffin: str | None = None
     plot_twist: str | None = None
     deus_ex_machina: str | None = None
+    character_ids: list[str] | None = None
+    setup: str | None = None
+    rising_tension: str | None = None
+    turning_point: str | None = None
+    resolution: str | None = None
 
 
 class AssociateSubplotRequest(BaseModel):

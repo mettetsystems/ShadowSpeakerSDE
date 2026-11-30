@@ -142,6 +142,13 @@ export interface Subplot {
   macguffin: string;
   plot_twist: string;
   deus_ex_machina: string;
+  /** Character blocks who take part in this subplot. */
+  character_ids: string[];
+  setup: string;
+  rising_tension: string;
+  turning_point: string;
+  /** How the subplot ends and connects back to the main story. */
+  resolution: string;
 }
 
 export interface BlockBase {

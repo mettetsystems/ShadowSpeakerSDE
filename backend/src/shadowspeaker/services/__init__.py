@@ -252,6 +252,11 @@ class ProjectService:
             macguffin=payload.get("macguffin"),
             plot_twist=payload.get("plot_twist"),
             deus_ex_machina=payload.get("deus_ex_machina"),
+            character_ids=payload.get("character_ids"),
+            setup=payload.get("setup"),
+            rising_tension=payload.get("rising_tension"),
+            turning_point=payload.get("turning_point"),
+            resolution=payload.get("resolution"),
         )
         return await self._repo.save(updated)
 

@@ -72,6 +72,11 @@ describe('subplot panel autosave', () => {
     macguffin: '',
     plot_twist: '',
     deus_ex_machina: '',
+    character_ids: [],
+    setup: '',
+    rising_tension: '',
+    turning_point: '',
+    resolution: '',
   };
 
   it('saves pending edits when the panel closes without blur', async () => {

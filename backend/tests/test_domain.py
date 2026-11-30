@@ -443,6 +443,51 @@ def test_subplot_plot_archetype_and_delta() -> None:
         update_subplot(project, subplot.id, plot_archetype="not_a_real_archetype")
 
 
+def test_subplot_arc_and_characters() -> None:
+    project = create_project("Demo")
+    project = add_chapter(project, title="A")
+    chapter_id = project.chapters[0].id
+    project = add_block_from_template(project, chapter_id=chapter_id, block_type="character")
+    character_id = next(
+        block_id
+        for block_id, block in project.blocks.items()
+        if block.block_type == "character"
+    )
+    project = update_block(project, character_id, {"title": "Mara"})
+    project = add_block_from_template(project, chapter_id=chapter_id, block_type="group")
+    group_id = next(
+        block_id for block_id, block in project.blocks.items() if block.block_type == "group"
+    )
+    project = add_subplot(project, name="Debt", chapter_ids=[chapter_id])
+    subplot_id = project.subplots[0].id
+
+    project = update_subplot(
+        project,
+        subplot_id,
+        character_ids=[character_id],
+        setup="A favor comes due",
+        rising_tension="The debt grows",
+        turning_point="She refuses",
+        resolution="The main chase loses its guide",
+    )
+    subplot = project.subplots[0]
+    assert subplot.character_ids == [character_id]
+    assert subplot.setup == "A favor comes due"
+    assert subplot.rising_tension == "The debt grows"
+    assert subplot.turning_point == "She refuses"
+    assert subplot.resolution == "The main chase loses its guide"
+
+    markdown = export_story_markdown(project)
+    assert "- Characters: Mara" in markdown
+    assert "- Setup: A favor comes due" in markdown
+    assert "- Rising tension / complications: The debt grows" in markdown
+    assert "- Turning point or climax: She refuses" in markdown
+    assert "- Resolution: The main chase loses its guide" in markdown
+
+    with pytest.raises(ValidationConflictError):
+        update_subplot(project, subplot_id, character_ids=[group_id])
+
+
 def test_character_archetype_and_delta() -> None:
     project = create_project("Demo")
     project = add_chapter(project, title="A")

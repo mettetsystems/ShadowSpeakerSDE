@@ -106,6 +106,11 @@ function sampleProject(): StoryProject {
         macguffin: '',
         plot_twist: '',
         deus_ex_machina: '',
+        character_ids: [],
+        setup: '',
+        rising_tension: '',
+        turning_point: '',
+        resolution: '',
       },
     ],
     blocks: {
@@ -877,6 +882,38 @@ describe('subplot panel phases', () => {
     await user.tab();
     expect(onSave).toHaveBeenCalledWith({
       delta: 'Debt collected through silence',
+    });
+  });
+
+  it('saves characters and the subplot arc', async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn();
+    const subplot = sampleProject().subplots[0]!;
+    render(
+      <SubplotPanel
+        subplot={subplot}
+        characters={[{ id: 'blk_character', title: 'Mara' }]}
+        onClose={vi.fn()}
+        onSave={onSave}
+        onAddPhase={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('heading', { name: 'Subplot: Debt' })).toBeInTheDocument();
+    await user.click(screen.getByLabelText('Mara'));
+    expect(onSave).toHaveBeenCalledWith({ character_ids: ['blk_character'] });
+    await user.type(screen.getByLabelText('Setup'), 'A favor comes due');
+    await user.tab();
+    expect(onSave).toHaveBeenCalledWith({ setup: 'A favor comes due' });
+    await user.type(screen.getByLabelText('Rising tension / complications'), 'The debt grows');
+    await user.tab();
+    expect(onSave).toHaveBeenCalledWith({ rising_tension: 'The debt grows' });
+    await user.type(screen.getByLabelText('Turning point or climax'), 'She refuses');
+    await user.tab();
+    expect(onSave).toHaveBeenCalledWith({ turning_point: 'She refuses' });
+    await user.type(screen.getByLabelText('Resolution'), 'The main chase loses its guide');
+    await user.tab();
+    expect(onSave).toHaveBeenCalledWith({
+      resolution: 'The main chase loses its guide',
     });
   });
 

@@ -70,6 +70,7 @@ def export_story_markdown(project: StoryProject) -> str:
             lines.append(f"### {subplot.name}")
             if subplot.description:
                 lines.append(subplot.description)
+            _append_subplot_structure(lines, project, subplot)
             _append_plot_craft(lines, subplot)
             if subplot.phases:
                 for index, phase in enumerate(subplot.phases, start=1):
@@ -230,6 +231,7 @@ def export_agent_writing_pack(project: StoryProject) -> str:
             lines.append(f"#### Subplot: {subplot.name}")
             if subplot.description:
                 lines.append(subplot.description)
+            _append_subplot_structure(lines, project, subplot)
             _append_plot_craft(lines, subplot)
             if subplot.phases:
                 for index, phase in enumerate(subplot.phases, start=1):
@@ -391,6 +393,25 @@ class MarkdownStoryContextExporter:
 class PlainWritingStyleExporter:
     def export(self, project: StoryProject) -> str:
         return export_writing_style(project)
+
+
+def _append_subplot_structure(lines: list[str], project: StoryProject, subplot: Subplot) -> None:
+    names: list[str] = []
+    for character_id in subplot.character_ids:
+        block = project.blocks.get(character_id)
+        if block is None or block.block_type != "character":
+            continue
+        names.append(block.title.strip() or character_id)
+    if names:
+        lines.append(f"- Characters: {', '.join(names)}")
+    if subplot.setup.strip():
+        lines.append(f"- Setup: {subplot.setup.strip()}")
+    if subplot.rising_tension.strip():
+        lines.append(f"- Rising tension / complications: {subplot.rising_tension.strip()}")
+    if subplot.turning_point.strip():
+        lines.append(f"- Turning point or climax: {subplot.turning_point.strip()}")
+    if subplot.resolution.strip():
+        lines.append(f"- Resolution: {subplot.resolution.strip()}")
 
 
 def _append_plot_craft(lines: list[str], item: Plot | Subplot) -> None:

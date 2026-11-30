@@ -171,6 +171,12 @@ class Subplot(BaseModel):
     macguffin: str = ""
     plot_twist: str = ""
     deus_ex_machina: str = ""
+    # Character blocks who take part in this subplot.
+    character_ids: list[str] = Field(default_factory=list)
+    setup: str = ""
+    rising_tension: str = ""
+    turning_point: str = ""
+    resolution: str = ""
 
 
 class BlockLink(BaseModel):

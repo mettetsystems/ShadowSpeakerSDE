@@ -405,3 +405,45 @@ def test_clone_and_timeline_slot_api(client: TestClient) -> None:
         f"/projects/{project_id}/timeline/slots", json={"count": 2}
     ).json()["project"]
     assert len(project["timeline_slots"]) == 12
+
+
+def test_patch_subplot_arc(client: TestClient) -> None:
+    project = client.post("/projects", json={"name": "Arc"}).json()["project"]
+    project_id = project["id"]
+    project = client.post(
+        f"/projects/{project_id}/chapters", json={"title": "One"}
+    ).json()["project"]
+    chapter_id = project["chapters"][0]["id"]
+    project = client.post(
+        f"/projects/{project_id}/chapters/{chapter_id}/blocks",
+        json={"block_type": "character"},
+    ).json()["project"]
+    character_id = project["chapters"][0]["block_ids"][0]
+    project = client.patch(
+        f"/projects/{project_id}/blocks/{character_id}",
+        json={"title": "Mara"},
+    ).json()["project"]
+    project = client.post(
+        f"/projects/{project_id}/subplots",
+        json={"name": "Debt", "chapter_ids": [chapter_id]},
+    ).json()["project"]
+    subplot_id = project["subplots"][0]["id"]
+    patched = client.patch(
+        f"/projects/{project_id}/subplots/{subplot_id}",
+        json={
+            "character_ids": [character_id],
+            "setup": "A favor comes due",
+            "rising_tension": "The debt grows",
+            "turning_point": "She refuses",
+            "resolution": "The main chase loses its guide",
+        },
+    )
+    assert patched.status_code == 200, patched.text
+    subplot = patched.json()["project"]["subplots"][0]
+    assert subplot["character_ids"] == [character_id]
+    assert subplot["setup"] == "A favor comes due"
+    assert subplot["resolution"] == "The main chase loses its guide"
+    markdown = client.get(f"/projects/{project_id}/export/markdown")
+    assert markdown.status_code == 200
+    assert "- Characters: Mara" in markdown.text
+    assert "- Resolution: The main chase loses its guide" in markdown.text

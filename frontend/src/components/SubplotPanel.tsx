@@ -4,7 +4,7 @@ import type { Subplot } from '../types';
 import { PLOT_ARCHETYPES, plotArchetypeOptionLabel } from '../plotArchetypes';
 import { usePanelAutosave } from '../hooks/usePanelAutosave';
 import { useCollapsiblePanel, WorkspaceCard } from './CollapsiblePanel';
-import { AreaField, SelectField, TextField } from './pfFields';
+import { AreaField, CheckField, SelectField, TextField } from './pfFields';
 
 const MAX_PHASES = 10;
 
@@ -18,13 +18,28 @@ export type SubplotPatch = {
   macguffin?: string;
   plot_twist?: string;
   deus_ex_machina?: string;
+  character_ids?: string[];
+  setup?: string;
+  rising_tension?: string;
+  turning_point?: string;
+  resolution?: string;
 };
+
+export interface SubplotCharacterOption {
+  id: string;
+  title: string;
+}
 
 interface SubplotPanelProps {
   subplot: Subplot;
+  characters?: SubplotCharacterOption[];
   onClose: () => void;
   onSave: (patch: SubplotPatch) => void;
   onAddPhase: () => void;
+}
+
+function sameIds(left: string[], right: string[]) {
+  return left.length === right.length && left.every((id, index) => id === right[index]);
 }
 
 function collectSubplotPatch(
@@ -63,6 +78,23 @@ function collectSubplotPatch(
   const deus = get('deus_ex_machina');
   if (deus !== (subplot.deus_ex_machina ?? '')) patch.deus_ex_machina = deus;
 
+  const characterIds = data.getAll('character_ids').map(String);
+  if (!sameIds(characterIds, subplot.character_ids ?? [])) {
+    patch.character_ids = characterIds;
+  }
+
+  const setup = get('setup');
+  if (setup !== (subplot.setup ?? '')) patch.setup = setup;
+
+  const rising = get('rising_tension');
+  if (rising !== (subplot.rising_tension ?? '')) patch.rising_tension = rising;
+
+  const turning = get('turning_point');
+  if (turning !== (subplot.turning_point ?? '')) patch.turning_point = turning;
+
+  const resolution = get('resolution');
+  if (resolution !== (subplot.resolution ?? '')) patch.resolution = resolution;
+
   const phases: { id: string; description: string }[] = [];
   for (const phase of subplot.phases ?? []) {
     const next = get(`phase_${phase.id}`);
@@ -75,7 +107,13 @@ function collectSubplotPatch(
   return Object.keys(patch).length > 0 ? patch : null;
 }
 
-export function SubplotPanel({ subplot, onClose, onSave, onAddPhase }: SubplotPanelProps) {
+export function SubplotPanel({
+  subplot,
+  characters = [],
+  onClose,
+  onSave,
+  onAddPhase,
+}: SubplotPanelProps) {
   const phases = subplot.phases ?? [];
   const atCap = phases.length >= MAX_PHASES;
   const { open, toggle } = useCollapsiblePanel(true);
@@ -99,7 +137,7 @@ export function SubplotPanel({ subplot, onClose, onSave, onAddPhase }: SubplotPa
 
   return (
     <WorkspaceCard
-      title="Subplot"
+      title={subplot.name ? `Subplot: ${subplot.name}` : 'Subplot'}
       ariaLabel="Subplot editor"
       open={open}
       onToggle={toggle}
@@ -133,6 +171,89 @@ export function SubplotPanel({ subplot, onClose, onSave, onAddPhase }: SubplotPa
             }
           }}
         />
+        <fieldset
+          className="multi-select"
+          onChange={(event) => {
+            const target = event.target;
+            if (!(target instanceof HTMLInputElement) || target.name !== 'character_ids') return;
+            const current = subplot.character_ids ?? [];
+            const ids = target.checked
+              ? current.includes(target.value)
+                ? current
+                : [...current, target.value]
+              : current.filter((id) => id !== target.value);
+            if (!sameIds(ids, current)) onSave({ character_ids: ids });
+          }}
+        >
+          <legend>Characters</legend>
+          {characters.length === 0 ? (
+            <p className="muted">Add a Character block to choose who takes part in this subplot.</p>
+          ) : (
+            characters.map((character) => (
+              <CheckField
+                key={`${subplot.id}-${character.id}`}
+                label={character.title || character.id}
+                name="character_ids"
+                value={character.id}
+                defaultChecked={(subplot.character_ids ?? []).includes(character.id)}
+              />
+            ))
+          )}
+        </fieldset>
+        <AreaField
+          label="Setup"
+          name="setup"
+          aria-label="Setup"
+          key={`setup-${subplot.id}`}
+          defaultValue={subplot.setup ?? ''}
+          rows={3}
+          onBlur={(event) => {
+            if (event.target.value !== (subplot.setup ?? '')) {
+              onSave({ setup: event.target.value });
+            }
+          }}
+        />
+        <AreaField
+          label="Rising tension / complications"
+          name="rising_tension"
+          aria-label="Rising tension / complications"
+          key={`rising-${subplot.id}`}
+          defaultValue={subplot.rising_tension ?? ''}
+          rows={3}
+          onBlur={(event) => {
+            if (event.target.value !== (subplot.rising_tension ?? '')) {
+              onSave({ rising_tension: event.target.value });
+            }
+          }}
+        />
+        <AreaField
+          label="Turning point or climax"
+          name="turning_point"
+          aria-label="Turning point or climax"
+          key={`turning-${subplot.id}`}
+          defaultValue={subplot.turning_point ?? ''}
+          rows={3}
+          onBlur={(event) => {
+            if (event.target.value !== (subplot.turning_point ?? '')) {
+              onSave({ turning_point: event.target.value });
+            }
+          }}
+        />
+        <AreaField
+          label="Resolution"
+          name="resolution"
+          aria-label="Resolution"
+          key={`resolution-${subplot.id}`}
+          defaultValue={subplot.resolution ?? ''}
+          rows={3}
+          placeholder="How this connects back to the main story"
+          onBlur={(event) => {
+            if (event.target.value !== (subplot.resolution ?? '')) {
+              onSave({ resolution: event.target.value });
+            }
+          }}
+        />
+        <p className="muted">The resolution connects this subplot back to the main story.</p>
         <AreaField
           label="Description"
           name="description"

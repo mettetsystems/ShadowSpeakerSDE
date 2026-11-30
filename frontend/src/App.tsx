@@ -97,6 +97,7 @@ export default function App() {
     return project.blocks[ui.selectedBlockId] ?? null;
   }, [project, ui.selectedBlockId]);
   const selectedBlockWindowRef = useRef<HTMLDivElement>(null);
+  const selectedSubplotWindowRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     if (!selectedBlock) return;
@@ -107,6 +108,19 @@ export default function App() {
     if (!project || !ui.selectedSubplotId) return null;
     return project.subplots.find((item) => item.id === ui.selectedSubplotId) ?? null;
   }, [project, ui.selectedSubplotId]);
+
+  useEffect(() => {
+    if (!selectedSubplot) return;
+    selectedSubplotWindowRef.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [selectedSubplot?.id]);
+
+  const subplotCharacters = useMemo(() => {
+    if (!project) return [];
+    return Object.values(project.blocks)
+      .filter((block) => block.block_type === 'character')
+      .map((block) => ({ id: block.id, title: block.title }))
+      .sort((left, right) => left.title.localeCompare(right.title));
+  }, [project]);
 
   const selectedPlot = useMemo(() => {
     if (!project || !ui.selectedPlotId) return null;
@@ -691,6 +705,23 @@ export default function App() {
           </div>
         ) : null}
 
+        {selectedSubplot ? (
+          <div className="selected-subplot-window" ref={selectedSubplotWindowRef}>
+            <SubplotPanel
+              key={selectedSubplot.id}
+              subplot={selectedSubplot}
+              characters={subplotCharacters}
+              onClose={() => setUi((prev) => ({ ...prev, selectedSubplotId: null }))}
+              onSave={(patch) => {
+                void mutate((id) => api.patchSubplot(id, selectedSubplot.id, patch));
+              }}
+              onAddPhase={() => {
+                void mutate((id) => api.addSubplotPhase(id, selectedSubplot.id));
+              }}
+            />
+          </div>
+        ) : null}
+
         <div className="main-grid">
           <ChapterWorkspace
             project={project}
@@ -785,20 +816,6 @@ export default function App() {
               );
             }}
           />
-
-          {selectedSubplot ? (
-            <SubplotPanel
-              key={selectedSubplot.id}
-              subplot={selectedSubplot}
-              onClose={() => setUi((prev) => ({ ...prev, selectedSubplotId: null }))}
-              onSave={(patch) => {
-                void mutate((id) => api.patchSubplot(id, selectedSubplot.id, patch));
-              }}
-              onAddPhase={() => {
-                void mutate((id) => api.addSubplotPhase(id, selectedSubplot.id));
-              }}
-            />
-          ) : null}
 
           {selectedPlot ? (
             <PlotPanel
