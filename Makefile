@@ -4,10 +4,11 @@
 #   make check-tools   # verify Python / Node / npm / curl
 #   make install       # check tools, then install backend + frontend deps
 #   make deploy        # start API + UI (runs install, frees ports, then starts)
+#   make start         # start API + UI without reinstalling
 #   make stop          # stop deploy processes and free API/UI ports
 #
 # Optional:
-#   make run           # start without reinstalling (still frees ports first)
+#   make run           # alias of make start
 #   make check-ports   # fail if API_PORT / WEB_PORT are already listening
 #   make test          # backend + frontend tests
 #   make API_PORT=18321 WEB_PORT=18322 deploy
@@ -16,7 +17,7 @@
 # local services (8000, 5173, etc.).
 
 .PHONY: help check-tools check-ports install install-backend install-frontend \
-	run deploy stop test lint typecheck status clean
+	start run deploy stop test lint typecheck status clean
 
 ROOT := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 BACKEND := $(ROOT)/backend
@@ -42,8 +43,9 @@ help:
 	@echo "  make check-ports   Fail if API_PORT / WEB_PORT are already in use"
 	@echo "  make install       Tool check + install backend and frontend deps"
 	@echo "  make deploy        Install (if needed), free ports, and start API + UI"
-	@echo "  make run           Free ports, then start API + UI without reinstalling"
+	@echo "  make start         Free ports, then start API + UI without reinstalling"
 	@echo "  make stop          Stop API + UI and free their ports (pid files + fuser)"
+	@echo "  make run           Alias of make start"
 	@echo "  make status        Show whether API/UI process files exist"
 	@echo "  make test          Run backend and frontend tests"
 	@echo "  make lint          Run backend ruff + frontend oxlint"
@@ -79,11 +81,11 @@ install-frontend:
 	@cd "$(FRONTEND)" && npm install
 	@echo "✓ Frontend dependencies installed"
 
-deploy: install run
+deploy: install start
 
 # Always free the configured ports before bind checks so redeploy works even when
 # earlier runs left orphan listeners and lost .run/*.pid files.
-run: _ensure-venv _ensure-node-modules stop check-ports
+start: _ensure-venv _ensure-node-modules stop check-ports
 	@mkdir -p "$(PID_DIR)"
 	@echo "→ Starting API on http://127.0.0.1:$(API_PORT)"
 	@cd "$(BACKEND)" && nohup .venv/bin/uvicorn shadowspeaker.main:app --host 127.0.0.1 --port "$(API_PORT)" \
@@ -112,6 +114,8 @@ run: _ensure-venv _ensure-node-modules stop check-ports
 	@echo "  Docs: http://127.0.0.1:$(API_PORT)/docs"
 	@echo "Logs: $(API_LOG)  $(WEB_LOG)"
 	@echo "Stop with: make stop"
+
+run: start
 
 stop:
 	@if [ -f "$(API_PID)" ]; then \

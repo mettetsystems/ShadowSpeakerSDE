@@ -53,8 +53,9 @@ Useful companions:
 
 ```bash
 make status        # are API/UI process files alive?
-make stop          # stop processes started by deploy/run
-make run           # start without reinstalling (after a prior install)
+make start         # start API + UI without reinstalling (after a prior install)
+make stop          # stop processes started by deploy/start
+make run           # alias of make start
 make check-ports   # fail early if default ports are busy
 ```
 
@@ -264,7 +265,7 @@ Blocks are typed by `block_type`:
 | `character` | Attire, appearance, smell, personality, archetype, aura, skillsets, items |
 | `dialogue` | Emotional state, volume, conversation, character (string for MVP) |
 | `special_item` | Reaction, significance, function, mechanism, environmental effects |
-| `vehicle` | Behaviors, movement, scale, scope |
+| `vehicle` | Behaviors, movement, scale, scope, dimensions, armaments, cockpit and control layout, fuel type, speed, travel modes |
 | `tool` | Behaviors, description, properties |
 
 Dragging a **template** copies defaults into a **new instance** with a new id. Editing the instance never mutates the template.
