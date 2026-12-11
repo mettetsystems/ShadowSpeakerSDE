@@ -34,7 +34,7 @@ import {
 import { usePanelAutosave } from '../hooks/usePanelAutosave';
 import { useCollapsiblePanel, WorkspaceCard } from './CollapsiblePanel';
 import { ChapterMembershipFields } from './ChapterWorkspace';
-import { AreaField, CheckField, RadioChoice, SelectField, TextField } from './pfFields';
+import { AreaField, CheckField, DESCRIPTION_ROWS, RadioChoice, SelectField, TextField } from './pfFields';
 
 interface BlockEditorProps {
   block: StoryBlock;
@@ -505,7 +505,13 @@ function renderTypedFields(
             name="environment_state"
             defaultValue={block.environment_state}
           />
-          <AreaField label="Description" name="description" defaultValue={block.description} rows={3} />
+          <AreaField
+            label="Description"
+            name="description"
+            fieldClassName="description-field"
+            defaultValue={block.description}
+            rows={DESCRIPTION_ROWS}
+          />
           <AreaField
             label="Micro-settings (one per line)"
             name="micro_settings"
@@ -761,7 +767,13 @@ function renderTypedFields(
             defaultValue={block.behaviors.join('\n')}
             rows={2}
           />
-          <AreaField label="Description" name="description" defaultValue={block.description} rows={2} />
+          <AreaField
+            label="Description"
+            name="description"
+            fieldClassName="description-field"
+            defaultValue={block.description}
+            rows={DESCRIPTION_ROWS}
+          />
           <AreaField
             label="Properties (one per line)"
             name="properties"

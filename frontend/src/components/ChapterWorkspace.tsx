@@ -34,7 +34,7 @@ import {
   settingSequenceInChapter,
 } from '../chapterBlocks';
 import { useCollapsiblePanel, WorkspaceCard } from './CollapsiblePanel';
-import { AreaField, CheckField, DeviceChecks, SelectField, TextField } from './pfFields';
+import { AreaField, CheckField, DESCRIPTION_ROWS, DeviceChecks, SelectField, TextField } from './pfFields';
 
 /** Clone-select value that copies the block into every chapter except its own. */
 export const CLONE_ALL_OTHER_CHAPTERS = '__all_other_chapters__';
@@ -302,9 +302,10 @@ function ChapterColumn({
       />
       <AreaField
         label="Description"
+        fieldClassName="description-field"
         defaultValue={chapter.description}
         key={`${chapter.id}-description-${chapter.description}`}
-        rows={2}
+        rows={DESCRIPTION_ROWS}
         onBlur={(event) => {
           if (event.target.value !== chapter.description) {
             onUpdateChapter(chapter.id, { description: event.target.value });

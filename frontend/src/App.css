@@ -36,6 +36,10 @@
   gap: var(--pf-t--global--spacer--sm);
 }
 
+.description-field textarea {
+  min-height: 10lh;
+}
+
 .main-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) 18rem;

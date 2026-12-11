@@ -3,7 +3,7 @@ import { Button, Form } from '@patternfly/react-core';
 import type { Plot } from '../types';
 import { usePanelAutosave } from '../hooks/usePanelAutosave';
 import { useCollapsiblePanel, WorkspaceCard } from './CollapsiblePanel';
-import { AreaField, TextField } from './pfFields';
+import { AreaField, DESCRIPTION_ROWS, TextField } from './pfFields';
 
 export type PlotPatch = {
   name?: string;
@@ -129,9 +129,10 @@ export function PlotPanel({ plot, onClose, onSave }: PlotPanelProps) {
           label="Description"
           name="description"
           aria-label="Plot description"
+          fieldClassName="description-field"
           key={`desc-${plot.id}`}
           defaultValue={plot.description}
-          rows={3}
+          rows={DESCRIPTION_ROWS}
           onBlur={(event) => {
             if (event.target.value !== plot.description) {
               onSave({ description: event.target.value });

@@ -4,7 +4,7 @@ import type { Subplot } from '../types';
 import { PLOT_ARCHETYPES, plotArchetypeOptionLabel } from '../plotArchetypes';
 import { usePanelAutosave } from '../hooks/usePanelAutosave';
 import { useCollapsiblePanel, WorkspaceCard } from './CollapsiblePanel';
-import { AreaField, CheckField, SelectField, TextField } from './pfFields';
+import { AreaField, CheckField, DESCRIPTION_ROWS, SelectField, TextField } from './pfFields';
 
 const MAX_PHASES = 10;
 
@@ -258,9 +258,10 @@ export function SubplotPanel({
           label="Description"
           name="description"
           aria-label="Subplot description"
+          fieldClassName="description-field"
           key={`desc-${subplot.id}`}
           defaultValue={subplot.description}
-          rows={3}
+          rows={DESCRIPTION_ROWS}
           onBlur={(event) => {
             if (event.target.value !== subplot.description) {
               onSave({ description: event.target.value });

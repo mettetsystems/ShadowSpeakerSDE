@@ -27,6 +27,9 @@ export function TextField({
   );
 }
 
+/** Visible lines for story description fields, especially chapters and subplots. */
+export const DESCRIPTION_ROWS = 10;
+
 export function AreaField({
   label,
   fieldClassName,
